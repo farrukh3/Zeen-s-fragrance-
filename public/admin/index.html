@@ -405,14 +405,19 @@ function bulkImgs(){
     log(`<b>Done: ${ok} images lag gayi, ${miss} ka product nahi mila.</b>`);toast(ok+' images lag gayi');$('#big').disabled=false;await load();
   };
 }
+let PSF='all';
 function prod(){
   M(`<h2>Products</h2><div class="bar"><button class="btn" id="np">+ Add Product</button><button class="btn g" id="bk1">Bulk Add</button><button class="btn g" id="bk2">Bulk Images</button><button class="btn g" id="bk3">📜 Stock history</button><input id="ps" placeholder="Search..."></div>
+  <div class="bar"><select id="psf"><option value="all">Sab perfume</option><option value="in">✅ Sirf jinka stock hai</option><option value="out">❌ Jinka stock khatam hai</option></select><span class="mut" id="pcnt"></span></div>
   <div class="pgrid" id="pt"></div>`);
-  const fill=()=>{const q=$('#ps').value.toLowerCase();$('#pt').innerHTML=D.products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`<div class="pcard"><div>${thumb(p)}</div><div class="pi">
+  $('#psf').value=PSF;
+  const fill=()=>{const q=$('#ps').value.toLowerCase();PSF=$('#psf').value;const vis=D.products.map(p=>({...p,variants:PSF==='in'?p.variants.filter(v=>v.stock>0):PSF==='out'?p.variants.filter(v=>v.stock<=0):p.variants})).filter(p=>p.name.toLowerCase().includes(q)&&(PSF==='all'||p.variants.length));
+  const units=vis.reduce((a,p)=>a+p.variants.reduce((b,v)=>b+Math.max(0,v.stock),0),0);$('#pcnt').textContent=PSF==='all'?`${vis.length} perfume`:`${vis.length} perfume · ${vis.reduce((a,p)=>a+p.variants.length,0)} size${PSF==='in'?` · ${units} bottle/units`:''}`;
+  $('#pt').innerHTML=vis.map(p=>`<div class="pcard"><div>${thumb(p)}</div><div class="pi">
    <div class="pn"><b>${esc(p.name)}</b>${p.featured?' ★':''} <span class="pill ${p.active?'delivered':'cancelled'}">${p.active?'Visible':'Hidden'}</span></div><div class="mut" style="font-size:12.5px">${esc(p.category)}</div>
    <div class="pv">${p.variants.map(v=>{const m=v.min==null?3:v.min;return `<div><span>${esc(v.size)} · ${rs(v.price)}${v.discount?` <small class="mut">(-${v.discount}%)</small>`:''}</span><span class="pill ${v.stock===0?'cancelled':v.stock<=m?'pending':'delivered'}">stock ${v.stock}</span></div>`}).join('')}</div>
    <div class="bar" style="margin:8px 0 0"><button class="btn s" data-st="${p.id}">± Stock</button><button class="btn g s" data-e="${p.id}">Edit</button><button class="btn r s" data-d="${p.id}">Delete</button></div></div></div>`).join('')||'<span class="mut">No products.</span>'};
-  fill();$('#ps').oninput=fill;$('#np').onclick=()=>pform(null);$('#bk1').onclick=bulkAdd;$('#bk2').onclick=bulkImgs;$('#bk3').onclick=()=>stockHist();
+  fill();$('#ps').oninput=fill;$('#psf').onchange=fill;$('#np').onclick=()=>pform(null);$('#bk1').onclick=bulkAdd;$('#bk2').onclick=bulkImgs;$('#bk3').onclick=()=>stockHist();
   $('#pt').onclick=async e=>{
     const st=e.target.closest('[data-st]');if(st)return stockForm(D.products.find(p=>p.id===st.dataset.st));
     const ed=e.target.closest('[data-e]');if(ed)return pform(D.products.find(p=>p.id===ed.dataset.e));
