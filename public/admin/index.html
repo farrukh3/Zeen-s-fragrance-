@@ -209,6 +209,7 @@ async function load(){
   draw();
 }
 const can=k=>!D||!D.me||(D.me.perms||[]).includes(k);
+try{localStorage.setItem('zno','1')}catch(e){} // owner's own visits are not counted as shop visitors
 const tabs=[['dash','Dashboard'],['sell','Sell (In-Store)'],['prod','Products'],['need','Requirement'],['ord','Orders'],['baq','Baqaya'],['deal','Deals'],['req','Requests'],['hist','History'],['rev','Reviews'],['acc','Accounts'],['off','Offers'],['set','Settings'],['staff','Staff']];
 function draw(){
   const pending=D.orders.filter(o=>o.status==='pending').length;
@@ -330,6 +331,7 @@ function dash(){
       tip.innerHTML=`<b>${x.label}</b><div>Sales <b>${x.n}</b></div><div>Revenue <b>${rs(x.rev)}</b></div>${prof?`<div>Profit <b>${rs(x.profit)}</b></div>`:''}`;tip.style.display='block';
       const left=sx/W*r.width;tip.style.left=Math.min(Math.max(left-70,0),r.width-150)+'px'};
     svg.addEventListener('pointerdown',show);svg.addEventListener('pointermove',show);svg.addEventListener('pointerleave',()=>{tip.style.display='none';cv.style.display='none'})}
+  dashVisits();
 }
 
 // ---------- products ----------
@@ -872,6 +874,34 @@ function dealEdit(d){
   draw_();
 }
 
+
+// ---------- visitors panel (inside dashboard) ----------
+let VIS=null;
+async function dashVisits(){
+  if(!can('dash'))return;
+  const box=()=>{if(tab!=='dash')return null;let el=$('#visPanel');if(!el){$('#main').insertAdjacentHTML('beforeend','<div class="panel" id="visPanel" style="margin-top:14px"><div class="mut">Visitors load ho rahe hain...</div></div>');el=$('#visPanel')}return el};
+  box();
+  try{VIS=(await api('admin/visits')).series}catch(x){const el=box();if(el)el.innerHTML='<b>Visitors</b><div class="mut">Abhi dikha nahi sakay.</div>';return}
+  const el=box();if(!el)return;const S=VIS,sum=(a,k)=>a.reduce((t,x)=>t+x[k],0),last=n=>S.slice(-n);
+  const SRC={whatsapp:'WhatsApp',facebook:'Facebook',instagram:'Instagram',google:'Google / Search',direct:'Seedha link / Direct',other:'Doosri site'};
+  const tot=sum(S,'u'),src=Object.keys(SRC).map(k=>[SRC[k],S.reduce((t,x)=>t+x.s[k],0)]).filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]);
+  const mob=sum(S,'m'),desk=sum(S,'p'),dvt=mob+desk||1;
+  const orders30=D.orders.filter(o=>o.source==='online'&&o.status!=='cancelled'&&Date.now()-new Date(o.createdAt).getTime()<30*864e5).length;
+  const t14=last(14),mx=Math.max(1,...t14.map(x=>x.u));
+  const lab=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+  el.innerHTML=`<h3 style="margin:0 0 4px">👀 Website visitors</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">Alag alag log (unique). Aap ke apne phone/computer ki visit, jahan admin khola ho, nahi ginti jati.</div>
+   <div class="cards"><div class="stat"><span>Aaj</span><b>${S[S.length-1].u}</b><small class="mut">${S[S.length-1].v} visits</small></div>
+   <div class="stat"><span>Kal</span><b>${S[S.length-2].u}</b><small class="mut">${S[S.length-2].v} visits</small></div>
+   <div class="stat"><span>Pichle 7 din</span><b>${sum(last(7),'u')}</b><small class="mut">${sum(last(7),'v')} visits</small></div>
+   <div class="stat"><span>Pichle 30 din</span><b>${tot}</b><small class="mut">${orders30} online orders${tot?` · ${(orders30/tot*100).toFixed(1)}%`:''}</small></div></div>
+   <div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin:14px 0 4px">${t14.map(x=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%" title="${lab(x.d)}: ${x.u}"><small class="mut" style="font-size:10px">${x.u||''}</small><div style="width:100%;max-width:22px;height:${Math.max(2,x.u/mx*70)}px;background:linear-gradient(var(--gold2,#d9b25a),var(--gold,#b88a2a));border-radius:4px 4px 0 0"></div></div>`).join('')}</div>
+   <div class="mut" style="display:flex;justify-content:space-between;font-size:11.5px"><span>${lab(t14[0].d)}</span><span>pichle 14 din</span><span>${lab(t14[t14.length-1].d)}</span></div>
+   <h4 style="margin:16px 0 6px">Log kahan se aaye (30 din)</h4>
+   ${src.length?src.map(r=>`<div class="hb2"><div class="hl2"><span>${esc(r[0])}</span><b>${r[1]} <small class="mut">(${Math.round(r[1]/(tot||1)*100)}%)</small></b></div><div class="ht"><i style="width:${Math.max(3,r[1]/src[0][1]*100)}%"></i></div></div>`).join(''):'<span class="mut">Abhi koi data nahi. Aaj se ginti shuru hui hai.</span>'}
+   <h4 style="margin:16px 0 6px">Phone ya computer</h4>
+   <div>📱 Phone <b>${Math.round(mob/dvt*100)}%</b> · 💻 Computer <b>${Math.round(desk/dvt*100)}%</b></div>
+   <div class="mut" style="font-size:12px;margin-top:10px">Tip: apne link ke aakhir me <code>?src=whatsapp</code> lagakar bhejo (jaise zeensfragrancepk.vercel.app/?src=whatsapp) to WhatsApp se aaye log alag ginay jayenge.</div>`;
+}
 // ---------- baqaya (udhaar) ----------
 let BQ={q:''};
 function baq(){
