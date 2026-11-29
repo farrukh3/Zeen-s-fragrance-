@@ -740,5 +740,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){['#pov','#cov'].for
 init();
 </script>
 <div class="dov" id="dpop" role="dialog" aria-modal="true" aria-label="Special offer"></div>
+<script>
+// anonymous visit counter: one small call per browser session (not counted when the owner has opened the admin panel on this device)
+(function(){try{if(localStorage.getItem('zno')||sessionStorage.getItem('zv'))return;sessionStorage.setItem('zv','1');
+var id=localStorage.getItem('zvid');if(!id){id=Math.random().toString(36).slice(2,12)+Date.now().toString(36);localStorage.setItem('zvid',id)}
+var ref='';try{ref=document.referrer?new URL(document.referrer).hostname:''}catch(e){}
+fetch('/api/visit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,ref:ref,q:location.search.slice(0,200),m:matchMedia('(max-width:820px)').matches?1:0}),keepalive:true}).catch(function(){})}catch(e){}})();
+</script>
 </body>
 </html>
