@@ -72,6 +72,23 @@ async function getProducts() {
 }
 const getOrders = async () => (await db.get('orders')) || [];
 const getCoupons = async () => (await db.get('coupons')) || [];
+// ---- visitor counter (anonymous: counts only, no personal data kept) ----
+const PKDAY = (t) => new Date(t + 5 * 3600e3).toISOString().slice(0, 10);
+const VSRC = ['whatsapp', 'facebook', 'instagram', 'google', 'direct', 'other'];
+const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|pingdom|uptime|curl|wget|python|node-fetch|axios/i;
+function visitSource(ref, qs) {
+  const q = String(qs || '').toLowerCase(), h = String(ref || '').toLowerCase();
+  if (/(^|[?&])(utm_source|src|s)=(wa|whatsapp)/.test(q)) return 'whatsapp';
+  if (/(^|[?&])(utm_source|src|s)=(fb|facebook)/.test(q) || /fbclid=/.test(q)) return 'facebook';
+  if (/(^|[?&])(utm_source|src|s)=(ig|instagram)/.test(q) || /igshid=/.test(q)) return 'instagram';
+  if (/gclid=/.test(q) || /(^|[?&])(utm_source|src|s)=google/.test(q)) return 'google';
+  if (!h || h.includes('vercel.app') && h.includes('zeensfragrance')) return 'direct';
+  if (/whatsapp|wa\.me/.test(h)) return 'whatsapp';
+  if (/facebook|fb\.com|fb\.me|messenger/.test(h)) return 'facebook';
+  if (/instagram/.test(h)) return 'instagram';
+  if (/google|bing|duckduckgo|yahoo/.test(h)) return 'google';
+  return 'other';
+}
 const getDeals = async () => (await db.get('deals')) || [];
 const dealLive = (d, now = Date.now()) => d.active !== false && now >= Date.parse(d.start) && now <= Date.parse(d.end);
 const getExpenses = async () => (await db.get('expenses')) || [];
@@ -122,6 +139,23 @@ module.exports = async (req, res) => {
     const [a, b, c] = parts;
 
     // ===== public =====
+    if (method === 'POST' && a === 'visit' && !b) {
+      // one call per browser session from the shop page; answers 204 whatever happens so the page is never slowed down
+      try {
+        if (BOT.test(String(req.headers['user-agent'] || '')) || (await limited(req, 'visit', 40, 3600))) return send(204, {});
+        const body = await readBody(req, 2000);
+        const id = String(body.id || '');
+        if (!/^[a-z0-9]{8,40}$/.test(id)) return send(204, {});
+        const D = PKDAY(Date.now()), TTL = 100 * 86400;
+        if ((await db.hit(`vs:${D}:v`, TTL)) > 4000) return send(204, {}); // safety cap per day
+        if ((await db.hit(`vu:${D}:${id}`, 2 * 86400)) === 1) { // first visit of this person today
+          await db.hit(`vs:${D}:u`, TTL);
+          await db.hit(`vs:${D}:s:${visitSource(str(body.ref, 100), str(body.q, 200))}`, TTL);
+          await db.hit(`vs:${D}:d:${body.m ? 'm' : 'd'}`, TTL);
+        }
+      } catch {}
+      return send(204, {});
+    }
     if (method === 'GET' && a === 'shop') {
       const [settings, products, reviews, deals] = await Promise.all([getSettings(), getProducts(), getReviews(), getDeals()]);
       const nowMs = Date.now();
@@ -448,6 +482,16 @@ module.exports = async (req, res) => {
         return send(200, { ok: true, added: adds.length });
       }
 
+      if (method === 'GET' && b === 'visits') {
+        need('dash');
+        const days = [];
+        for (let i = 29; i >= 0; i--) days.push(PKDAY(Date.now() - i * 864e5));
+        const keys = [];
+        for (const d of days) keys.push(`vs:${d}:v`, `vs:${d}:u`, ...VSRC.map((s) => `vs:${d}:s:${s}`), `vs:${d}:d:m`, `vs:${d}:d:d`);
+        const vals = await db.counts(keys), per = 2 + VSRC.length + 2;
+        const series = days.map((d, i) => { const o = i * per; return { d, v: vals[o], u: vals[o + 1], s: Object.fromEntries(VSRC.map((s, j) => [s, vals[o + 2 + j]])), m: vals[o + 2 + VSRC.length], p: vals[o + 3 + VSRC.length] }; });
+        return send(200, { series });
+      }
       if (method === 'GET' && b === 'data') {
         const [settings, products0, orders0, coupons, expenses0, requests, reviews, staff, deals] = await Promise.all([getSettings(), getProducts(), getOrders(), getCoupons(), getExpenses(), getRequests(), getReviews(), getStaff(), getDeals()]);
         let products = products0, orders = orders0;
