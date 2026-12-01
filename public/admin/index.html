@@ -83,7 +83,7 @@ tr:last-child td{border-bottom:0}
 .modal{background:linear-gradient(160deg,#ffffff,#fffaf0);border:1px solid var(--line);border-radius:20px;width:min(780px,100%);padding:22px;display:grid;gap:13px;box-shadow:0 24px 70px rgba(90,65,10,.28);animation:pop .18s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.vr{display:grid;grid-template-columns:repeat(6,1fr) auto;gap:8px;align-items:end}
+.vr{display:grid;grid-template-columns:repeat(7,1fr) auto;gap:8px;align-items:end}
 .imgs{display:flex;gap:10px;flex-wrap:wrap}
 .im{position:relative}.im img{width:84px;height:84px;object-fit:cover;border-radius:12px;display:block;border:1px solid var(--line)}
 .im button{position:absolute;top:-7px;right:-7px;background:var(--red);color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;font-size:14px;box-shadow:0 2px 8px rgba(90,65,10,.3)}
@@ -420,8 +420,8 @@ function prod(){
   const fill=()=>{const q=$('#ps').value.toLowerCase();PSF=$('#psf').value;const vis=D.products.map(p=>({...p,variants:PSF==='in'?p.variants.filter(v=>v.stock>0):PSF==='out'?p.variants.filter(v=>v.stock<=0):p.variants})).filter(p=>p.name.toLowerCase().includes(q)&&(PSF==='all'||p.variants.length));
   const units=vis.reduce((a,p)=>a+p.variants.reduce((b,v)=>b+Math.max(0,v.stock),0),0);$('#pcnt').textContent=PSF==='all'?`${vis.length} perfume`:`${vis.length} perfume · ${vis.reduce((a,p)=>a+p.variants.length,0)} size${PSF==='in'?` · ${units} bottle/units`:''}`;
   $('#pt').innerHTML=vis.map(p=>{const av=p.variants.some(v=>v.stock>0);return `<div class="pcard ${av?'pin':'pout'}"><div>${thumb(p)}</div><div class="pi">
-   <div class="pn"><span class="sb ${av?'in':'out'}">${av?'✅ Available':'❌ Khatam'}</span><b>${esc(p.name)}</b>${p.featured?' ★':''} <span class="pill ${p.active?'delivered':'cancelled'}">${p.active?'Visible':'Hidden'}</span></div><div class="mut" style="font-size:12.5px">${esc(p.category)}</div>
-   <div class="pv">${p.variants.map(v=>{const m=v.min==null?3:v.min;return `<div><span>${esc(v.size)} · ${rs(v.price)}${v.discount?` <small class="mut">(-${v.discount}%)</small>`:''}</span><span class="pill ${v.stock===0?'cancelled':v.stock<=m?'pending':'delivered'}">stock ${v.stock}</span></div>`}).join('')}</div>
+   <div class="pn"><span class="sb ${av?'in':'out'}">${av?'✅ Available':'❌ Khatam'}</span><b>${esc(p.name)}</b>${p.featured?' ★':''} <span class="pill ${p.active?'delivered':'cancelled'}">${p.active?'Visible':'Hidden'}</span></div><div class="mut" style="font-size:12.5px">${esc(p.category)}${p.oilPct?` · Oil ${p.oilPct}%`:''}</div>
+   <div class="pv">${p.variants.map(v=>{const m=v.min==null?3:v.min;return `<div><span>${esc(v.size)} · ${rs(v.price)}${v.discount?` <small class="mut">(-${v.discount}%)</small>`:''}</span><span class="mut" style="font-size:12px">${v.oil?'🛢 '+gm(v.oil):''}</span><span class="pill ${v.stock===0?'cancelled':v.stock<=m?'pending':'delivered'}">stock ${v.stock}</span></div>`}).join('')}</div>
    <div class="bar" style="margin:8px 0 0"><button class="btn s" data-st="${p.id}">± Stock</button><button class="btn g s" data-e="${p.id}">Edit</button><button class="btn r s" data-d="${p.id}">Delete</button></div></div></div>`}).join('')||'<span class="mut">No products.</span>'};
   fill();$('#ps').oninput=fill;$('#psf').onchange=fill;$('#np').onclick=()=>pform(null);$('#bk1').onclick=bulkAdd;$('#bk2').onclick=bulkImgs;$('#bk3').onclick=()=>stockHist();
   $('#pt').onclick=async e=>{
@@ -481,6 +481,7 @@ function pform(p){
   <div class="g3"><label>Category<select id="f_cat">${['men','women','unisex'].map(c=>`<option ${e.category===c?'selected':''}>${c}</option>`).join('')}</select></label>
    <label>Badge (e.g. New, Best Seller)<input id="f_badge" value="${esc(e.badge)}"></label>
    <div class="chk" style="padding-top:18px"><label><input type="checkbox" id="f_feat" ${e.featured?'checked':''}>Featured</label><label><input type="checkbox" id="f_act" ${e.active?'checked':''}>Visible on shop</label></div></div>
+  <div class="g3"><label>Oil % (kitna oil)<input id="f_oilp" type="number" step="0.1" min="0" max="100" inputmode="decimal" value="${e.oilPct||''}" placeholder="jaise 25"></label></div>
   <label>Description<textarea id="f_desc" rows="3">${esc(e.description)}</textarea></label>
   <div class="g3"><label>Top notes (comma separated)<input id="f_top" value="${esc(e.notes.top.join(', '))}"></label><label>Heart notes<input id="f_heart" value="${esc(e.notes.heart.join(', '))}"></label><label>Base notes<input id="f_base" value="${esc(e.notes.base.join(', '))}"></label></div>
   <div><div class="mut" style="margin-bottom:6px;font-size:12px">Photos (first photo is the main one, max 4)</div><div class="imgs" id="f_imgs"></div></div>
@@ -493,14 +494,17 @@ function pform(p){
   $('#addt').onclick=()=>{readVars();if(!e.variants.some(v=>/tester/i.test(v.size)))e.variants.push({size:'10ml Tester',price:0,cost:0,discount:0,stock:0});drawVars()};
   $('#save').onclick=async()=>{
     readVars();
-    const body={id:e.id,name:$('#f_name').value,brand:$('#f_brand').value,category:$('#f_cat').value,badge:$('#f_badge').value,featured:$('#f_feat').checked,active:$('#f_act').checked,
+    const body={id:e.id,name:$('#f_name').value,brand:$('#f_brand').value,category:$('#f_cat').value,badge:$('#f_badge').value,featured:$('#f_feat').checked,active:$('#f_act').checked,oilPct:+$('#f_oilp').value||0,
       description:$('#f_desc').value,notes:{top:$('#f_top').value,heart:$('#f_heart').value,base:$('#f_base').value},images:e.images,variants:e.variants};
     try{await api('admin/product','POST',body);$('#ov').classList.remove('on');toast('Saved');await load()}catch(x){$('#f_er').textContent=x.message}
   };
 }
-function readVars(){editing.variants=[...document.querySelectorAll('.vr')].map(r=>({size:r.querySelector('.s').value,price:+r.querySelector('.p').value,cost:+r.querySelector('.c').value,discount:+r.querySelector('.d').value,stock:+r.querySelector('.k').value,min:+r.querySelector('.mn').value}))}
+function readVars(){editing.variants=[...document.querySelectorAll('.vr')].map(r=>({size:r.querySelector('.s').value,price:+r.querySelector('.p').value,cost:+r.querySelector('.c').value,discount:+r.querySelector('.d').value,stock:+r.querySelector('.k').value,min:+r.querySelector('.mn').value,oil:+r.querySelector('.o').value||0}))}
+const OILQ=[10,13,15,18,21,30,36,42]; // usual oil grams: 30ml 10/13, 50ml 15/18/21, 100ml 30/36/42
+const oilG=(pid,size)=>{const p=D.products.find(x=>x.id===pid),v=p&&p.variants.find(x=>nSz(x.size)===nSz(size));return v&&v.oil>0?v.oil:0};
+const gm=g=>(Math.round(g*10)/10)+'g';
 function drawVars(){
-  $('#f_vars').innerHTML=editing.variants.map((v,i)=>`<div class="vr"><label>Size<input class="s" value="${esc(v.size)}" placeholder="50ml"></label><label>Price (Rs.)<input class="p" type="number" min="0" value="${v.price}"></label><label ${can('acc')?'':'style="display:none"'}>Cost (Rs.)<input class="c" type="number" min="0" value="${v.cost||0}"></label><label>Discount %<input class="d" type="number" min="0" max="95" value="${v.discount}"></label><label>Stock<input class="k" type="number" min="0" value="${v.stock}"></label><label>Min stock<input class="mn" type="number" min="0" value="${v.min==null?3:v.min}"></label><button class="btn r s" data-rv="${i}">✕</button></div>`).join('');
+  $('#f_vars').innerHTML='<datalist id="doil">'+OILQ.map(g=>`<option value="${g}">`).join('')+'</datalist>'+editing.variants.map((v,i)=>`<div class="vr"><label>Size<input class="s" value="${esc(v.size)}" placeholder="50ml"></label><label>Price (Rs.)<input class="p" type="number" min="0" value="${v.price}"></label><label ${can('acc')?'':'style="display:none"'}>Cost (Rs.)<input class="c" type="number" min="0" value="${v.cost||0}"></label><label>Discount %<input class="d" type="number" min="0" max="95" value="${v.discount}"></label><label>Stock<input class="k" type="number" min="0" value="${v.stock}"></label><label>Min stock<input class="mn" type="number" min="0" value="${v.min==null?3:v.min}"></label><label>Oil (gram)<input class="o" type="number" step="0.1" min="0" list="doil" inputmode="decimal" value="${v.oil||''}" placeholder="gm"></label><button class="btn r s" data-rv="${i}">✕</button></div>`).join('');
   $('#f_vars').onclick=e=>{const b=e.target.closest('[data-rv]');if(b){readVars();editing.variants.splice(+b.dataset.rv,1);drawVars()}};
 }
 function drawImgs(){
@@ -747,7 +751,9 @@ let NS={};
 const nSz=x=>String(x||'').toLowerCase().replace(/\s+/g,'');
 function nCost(pid,size){const p=D.products.find(x=>x.id===pid),v=p&&p.variants.find(x=>nSz(x.size)===nSz(size));return v?{has:true,cost:Math.max(0,+v.cost||0)}:{has:false,cost:0}}
 const nTot=lines=>lines.reduce((a,l)=>a+nCost(l.pid,l.size).cost*l.qty,0);
-function needText(n){return `*${n.title}*\n`+n.lines.map((l,i)=>`${i+1}. ${l.pname} - ${l.size} x ${l.qty}${l.tester?' (Tester)':''}`).join('\n')+`\n\nTotal: ${n.lines.reduce((a,l)=>a+l.qty,0)} pcs`}
+const oilTot=lines=>lines.reduce((a,l)=>a+oilG(l.pid,l.size)*l.qty,0);
+function oilSum(lines){const by={};lines.forEach(l=>{const g=oilG(l.pid,l.size);if(g)by[nSz(l.size)]=(by[nSz(l.size)]||0)+g*l.qty});const k=Object.keys(by);return k.length?'\nOil total: '+gm(oilTot(lines))+' ('+k.map(z=>z+': '+gm(by[z])).join(', ')+')':''}
+function needText(n){return `*${n.title}*\n`+n.lines.map((l,i)=>{const g=oilG(l.pid,l.size);return `${i+1}. ${l.pname} - ${l.size} x ${l.qty}${l.tester?' (Tester)':''}${g?` | Oil ${gm(g)} x ${l.qty} = ${gm(g*l.qty)}`:''}`}).join('\n')+`\n\nTotal: ${n.lines.reduce((a,l)=>a+l.qty,0)} pcs`+oilSum(n.lines)}
 function need(){
   NS={};
   const open=(D.needs||[]).filter(n=>n.status==='open'),done=(D.needs||[]).filter(n=>n.status==='done').slice(0,10);
@@ -755,8 +761,8 @@ function need(){
   M(`<h2>Requirement</h2><p class="mut">Jo maal mangwana hai uski list banao (100ml / 50ml / 30ml / 10ml). Maal aane par "Maal aa gaya" dabao: jo mila wo seedha perfume ke stock me add hoga aur baki list se delete.</p>
   <div class="bar"><button class="btn" id="nn">+ Nayi list</button></div>
   ${open.length?open.map(n=>`<div class="ncard"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:16px">${esc(n.title)}${n.auto?' <span class="pill pending">Auto</span>':''}</b><span class="mut" style="font-size:12.5px">${dt(n.createdAt)} · ${esc(n.by||'')}</span></div>
-   <div style="margin:8px 0">${n.lines.map(l=>`<div class="nl"><span>${esc(l.pname)} <span class="pill">${esc(l.size)}</span>${l.tester?' <span class="pill pending">Tester</span>':''}</span><b>× ${l.qty}${can('acc')?(()=>{const c=nCost(l.pid,l.size);return c.has?`<br><small class="mut" style="font-weight:400">${rs(c.cost)} = ${rs(c.cost*l.qty)}</small>`:`<br><small class="low" style="font-weight:400">naya size</small>`})():''}</b></div>`).join('')}</div>
-   <div class="mut" style="margin-bottom:8px">Total ${n.lines.reduce((a,l)=>a+l.qty,0)} pcs${can('acc')?` · <b style="color:var(--ink)">Andaza bill (cost): ${rs(nTot(n.lines))}</b>`:''}</div>
+   <div style="margin:8px 0">${n.lines.map(l=>`<div class="nl"><span>${esc(l.pname)} <span class="pill">${esc(l.size)}</span>${l.tester?' <span class="pill pending">Tester</span>':''}</span><b>× ${l.qty}${oilG(l.pid,l.size)?`<br><small style="font-weight:400;color:var(--amber)">🛢 ${gm(oilG(l.pid,l.size))} × ${l.qty} = ${gm(oilG(l.pid,l.size)*l.qty)}</small>`:''}${can('acc')?(()=>{const c=nCost(l.pid,l.size);return c.has?`<br><small class="mut" style="font-weight:400">${rs(c.cost)} = ${rs(c.cost*l.qty)}</small>`:`<br><small class="low" style="font-weight:400">naya size</small>`})():''}</b></div>`).join('')}</div>
+   <div class="mut" style="margin-bottom:8px">Total ${n.lines.reduce((a,l)=>a+l.qty,0)} pcs${oilTot(n.lines)?` · <b style="color:var(--ink)">🛢 Oil ${gm(oilTot(n.lines))}</b>`:''}${can('acc')?` · <b style="color:var(--ink)">Andaza bill (cost): ${rs(nTot(n.lines))}</b>`:''}</div>
    <div class="bar" style="margin:0"><button class="btn s" data-rc="${n.id}">✅ Maal aa gaya</button><button class="btn g s" data-wa="${n.id}">WhatsApp</button><button class="btn g s" data-cp="${n.id}">Copy</button><button class="btn g s" data-ed="${n.id}">Edit</button><button class="btn r s" data-dl="${n.id}">Delete</button></div></div>`).join(''):'<div class="panel mut">Koi khuli list nahi. "+ Nayi list" se banao.</div>'}
   ${done.length?`<h3 style="margin:18px 0 8px">Pichli lists (done)</h3>`+done.map(n=>`<div class="ncard" style="box-shadow:none"><div style="display:flex;justify-content:space-between"><b>${esc(n.title)}</b><span class="mut" style="font-size:12.5px">${dt(n.doneAt)} · ${esc(n.doneBy||'')}</span></div>
    ${n.lines.map(l=>`<div class="nl"><span>${esc(l.pname)} <span class="pill">${esc(l.size)}</span>${l.tester?' <span class="pill pending">Tester</span>':''}</span><b class="grn2">+${l.got}${l.unitCost!=null?` <small class="mut" style="font-weight:400">@ ${rs(l.unitCost)}</small>`:''}</b></div>`).join('')}${n.billTotal!=null?`<div class="nl"><span><b>Asli bill</b></span><b>${rs(n.billTotal)}</b></div>`:''}</div>`).join(''):''}`);
@@ -778,13 +784,15 @@ function needEdit(n){
     <label>List ka naam<input id="nt" maxlength="60" value="${esc(n?n.title:'Requirement '+new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short'}))}"></label>
     <datalist id="dlp">${D.products.map(p=>`<option value="${esc(p.name)}" label="${p.variants.some(v=>v.stock>0)?'✅ stock hai':'❌ khatam'}">`).join('')}</datalist>
     <div id="nr" style="margin-top:10px">${rows.map((r,i)=>`<div class="nrow"><input class="rp" list="dlp" placeholder="Perfume ka naam (list se chuno)" value="${esc(r.pname)}" data-i="${i}"><select class="rs" data-i="${i}">${NSZ.map(z=>`<option ${r.size===z?'selected':''}>${z}</option>`).join('')}</select><input class="rq" type="number" inputmode="numeric" min="1" value="${r.qty}" data-i="${i}" placeholder="Qty"><label class="tk"><input type="checkbox" class="rt" data-i="${i}" ${r.tester?'checked':''}>Tester</label><button class="btn g nrx" data-x="${i}" aria-label="Hatao">✕</button>${can('acc')?`<div class="nc mut" data-c="${i}" style="grid-column:1/-1;font-size:12.5px"></div>`:''}</div>`).join('')}</div>
+    <div class="panel" style="margin-top:8px" id="noil"></div>
     ${can('acc')?'<div class="panel" style="margin-top:8px"><b>Andaza bill (cost): <span id="ntot">Rs. 0</span></b></div>':''}
     <div class="bar"><button class="btn g" id="na">+ Aur perfume</button><button class="btn g" id="nlow">Kam stock wale add karo</button></div>
     <div class="bar"><button class="btn" id="nsv" style="flex:1">Save list</button></div>`);
     $('#nb').onclick=()=>need();
     const costUpd=()=>{if(!can('acc'))return;let tot=0;document.querySelectorAll('.nrow').forEach((el,i)=>{const nm=el.querySelector('.rp').value.trim().toLowerCase(),p=D.products.find(x=>x.name.toLowerCase()===nm),sz=el.querySelector('.rs').value,q=+el.querySelector('.rq').value||0,c=p?nCost(p.id,sz):{has:false,cost:0},t=el.querySelector('[data-c]');
       if(c.has){tot+=c.cost*q;t.textContent=`Cost ${rs(c.cost)} × ${q} = ${rs(c.cost*q)}`}else t.textContent=p?'Ye size abhi product me nahi hai, maal aane par cost daalenge':''});$('#ntot').textContent=rs(tot)};
-    $('#nr').addEventListener('input',costUpd);$('#nr').addEventListener('change',costUpd);costUpd();
+    const oilUpd=()=>{const ls=[];document.querySelectorAll('.nrow').forEach(el=>{const nm=el.querySelector('.rp').value.trim().toLowerCase(),p=D.products.find(x=>x.name.toLowerCase()===nm);if(p)ls.push({pid:p.id,size:el.querySelector('.rs').value,qty:+el.querySelector('.rq').value||0})});const t=oilTot(ls);$('#noil').innerHTML=t?`🛢 <b>Oil chahiye: ${gm(t)}</b><div class="mut" style="font-size:12.5px">${oilSum(ls).replace(/^\nOil total: [^(]*/,'')}</div>`:'<span class="mut">🛢 Oil gram: perfume ke Edit me size ke samne "Oil (gram)" likhoge to yahan total dikhega.</span>'};
+    $('#nr').addEventListener('input',()=>{costUpd();oilUpd()});$('#nr').addEventListener('change',()=>{costUpd();oilUpd()});costUpd();oilUpd();
     $('#nt').oninput=()=>{};
     const sync=()=>{document.querySelectorAll('.nrow').forEach((el,i)=>{const r=rows[i];r.pname=el.querySelector('.rp').value;r.size=el.querySelector('.rs').value;r.qty=+el.querySelector('.rq').value;r.tester=el.querySelector('.rt').checked})};
     $('#na').onclick=()=>{sync();rows.push({pname:'',size:'50ml',qty:10});draw_();const a=document.querySelectorAll('.rp');a[a.length-1].focus()};
