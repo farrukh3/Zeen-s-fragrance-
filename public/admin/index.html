@@ -186,6 +186,92 @@ input[type=checkbox],input[type=radio]{accent-color:var(--gold)}
 .annp.b{font-weight:800}.annp .t{display:inline-block}.annp.sl .t{white-space:nowrap;padding-left:100%;animation:annsl var(--d,12s) linear infinite}.annp.bl{animation:annbl 1s ease-in-out infinite}
 @keyframes annsl{from{transform:translateX(0)}to{transform:translateX(-100%)}}@keyframes annbl{0%,45%{opacity:1}55%,100%{opacity:.2}}
 .chk{display:flex;gap:8px;align-items:center;flex-direction:row!important}.chk input{width:auto}
+
+/* ===== stylish skin: emerald + gold (matches the shop) ===== */
+:root{--em:#0e2a20;--em2:#164a38;--em3:#1d5c46;--sh:0 8px 26px rgba(60,45,10,.09),0 1px 3px rgba(60,45,10,.06)}
+body{background:radial-gradient(900px 480px at 90% -8%,rgba(217,178,90,.28) 0,transparent 62%),radial-gradient(700px 420px at -10% 105%,rgba(22,74,56,.10) 0,transparent 60%),var(--bg);background-attachment:fixed}
+.side{background:linear-gradient(185deg,var(--em) 0%,#12382b 55%,#0b211a 100%);border-right:0;box-shadow:6px 0 28px rgba(14,42,32,.28)}
+.side .brand b{color:var(--gold2)}.side .brand small{color:#9bb8aa}
+.side .brand img,.side .brand .lg0{background:#0b211a;border:1.5px solid var(--gold2);color:var(--gold2)}
+.side .tab{color:#b4cbbf}.side .tab:hover{background:rgba(255,255,255,.07);color:#fff}
+.side .tab.on{background:linear-gradient(135deg,rgba(217,178,90,.95),rgba(184,138,42,.95));color:#1b1608;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.side .sidefoot{border-top:1px solid rgba(255,255,255,.12)}.side .who{color:#9bb8aa}
+.side .sidefoot .btn.g{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);color:#e8efe9}
+.side .sidefoot .btn.g:hover{background:rgba(217,178,90,.2);border-color:var(--gold2)}
+.mtop{background:linear-gradient(135deg,var(--em),var(--em2))!important;border-bottom:1px solid rgba(217,178,90,.35)!important;box-shadow:0 6px 18px rgba(14,42,32,.25)}
+.mtop .brand b{color:var(--gold2)}.mtop .brand small{color:#9bb8aa}.mtop .brand img,.mtop .brand .lg0{background:#0b211a;border:1.5px solid var(--gold2);color:var(--gold2)}
+.mtop .btn.g{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);color:#f1f5f2}
+.greet{position:relative;overflow:hidden;background:linear-gradient(120deg,var(--em) 0%,var(--em2) 70%,var(--em3) 100%);border-radius:20px;padding:20px 22px;margin-bottom:18px;box-shadow:0 12px 30px rgba(14,42,32,.28);border:1px solid rgba(217,178,90,.35)}
+.greet:before{content:"";position:absolute;right:-50px;top:-60px;width:210px;height:210px;border-radius:50%;border:1.5px solid rgba(217,178,90,.35)}
+.greet:after{content:"";position:absolute;right:30px;bottom:-70px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(217,178,90,.35),transparent 70%)}
+.greet>*{position:relative;z-index:1}.greet h2{color:var(--gold2);font:700 26px/1.15 Georgia,serif;letter-spacing:.2px}.greet h2::before{display:none}.greet h2,.greet h2[style]{color:var(--gold2)!important;font-size:26px!important;margin-bottom:2px!important}.greet .mut{color:#b9d0c4}
+.stat{border:1px solid var(--line);background:linear-gradient(160deg,#ffffff,#fff8e6);padding-left:20px;transition:transform .15s,box-shadow .15s}
+.stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(var(--gold2),var(--gold))}
+.stat:has(b.grn):before{background:linear-gradient(#5fd08d,var(--green))}.stat:has(b.red):before{background:linear-gradient(#f0876f,var(--red))}
+.stat.lnk:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(60,45,10,.16)}
+.stat span{display:flex;align-items:center;gap:7px}
+.si{font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;background:linear-gradient(135deg,rgba(217,178,90,.35),rgba(184,138,42,.15));font-size:14px;letter-spacing:0}
+.stat:has(b.grn) .si{background:rgba(42,148,87,.14)}.stat:has(b.red) .si{background:rgba(200,67,45,.13)}
+.panel{border-radius:18px;border:1px solid rgba(184,138,42,.22)}
+th{background:linear-gradient(#fff6dc,#fff9ea);color:#8a6310}
+.panel h2,h2[style]{color:var(--em2)}
+.ncard,.pcard,.oc,.nrow{border-radius:16px}
+.oc:hover,.pcard:hover{box-shadow:0 12px 26px rgba(60,45,10,.14)}
+.btn{box-shadow:0 6px 16px rgba(184,138,42,.28)}
+.chip.on{box-shadow:0 4px 12px rgba(184,138,42,.3)}
+.modal{border:1px solid rgba(184,138,42,.3);background:linear-gradient(160deg,#fff,#fff9ea)}
+.modal h2{color:var(--em2)}
+.login{background:radial-gradient(800px 500px at 50% -10%,rgba(217,178,90,.35),transparent 60%),linear-gradient(160deg,var(--em),#0b211a)}
+.lbox{background:linear-gradient(160deg,#fffdf6,#fff3d6);border:1px solid var(--gold2);box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.lbox h1{font-size:32px;letter-spacing:.5px}
+@media(max-width:900px){
+ .side{background:linear-gradient(180deg,#12382b,var(--em))!important;border-top:1px solid rgba(217,178,90,.4)!important;box-shadow:0 -8px 24px rgba(14,42,32,.3)}
+ .side .tab{color:#a9c2b5}.side .tab.on{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1b1608;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+ .greet{padding:16px 16px;border-radius:18px}.greet h2,.greet h2[style]{font-size:22px!important}
+ .stat{padding-left:17px}.si{width:24px;height:24px}
+}
+
+/* ===== motion & popups ===== */
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes popin{0%{opacity:0;transform:scale(.88) translateY(10px)}60%{transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(200,67,45,.55)}70%{box-shadow:0 0 0 9px rgba(200,67,45,0)}100%{box-shadow:0 0 0 0 rgba(200,67,45,0)}}
+@keyframes glow{0%,100%{box-shadow:0 6px 16px rgba(184,138,42,.28)}50%{box-shadow:0 6px 26px rgba(217,178,90,.8)}}
+@keyframes shine{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(320%) skewX(-20deg)}}
+@keyframes slideD{from{opacity:0;transform:translate(-50%,-30px) scale(.94)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,24px) scale(.92)}60%{transform:translate(-50%,-4px) scale(1.02)}to{opacity:1;transform:translate(-50%,0)}}
+main>*{animation:up .45s cubic-bezier(.2,.8,.2,1) backwards}
+main>*:nth-child(2){animation-delay:.05s}main>*:nth-child(3){animation-delay:.1s}main>*:nth-child(4){animation-delay:.15s}main>*:nth-child(n+5){animation-delay:.2s}
+.cards .stat{animation:popin .5s cubic-bezier(.2,.8,.2,1) backwards}
+.cards .stat:nth-child(2){animation-delay:.04s}.cards .stat:nth-child(3){animation-delay:.08s}.cards .stat:nth-child(4){animation-delay:.12s}.cards .stat:nth-child(5){animation-delay:.16s}.cards .stat:nth-child(6){animation-delay:.2s}.cards .stat:nth-child(7){animation-delay:.24s}.cards .stat:nth-child(8){animation-delay:.28s}.cards .stat:nth-child(n+9){animation-delay:.32s}
+.ol>*,.pgrid>*,.ncard,.pp>*{animation:up .4s ease backwards}
+.ol>*:nth-child(2),.pgrid>*:nth-child(2),.pp>*:nth-child(2){animation-delay:.04s}.ol>*:nth-child(3),.pgrid>*:nth-child(3),.pp>*:nth-child(3){animation-delay:.08s}.ol>*:nth-child(n+4),.pgrid>*:nth-child(n+4),.pp>*:nth-child(n+4){animation-delay:.12s}
+.ht i{transform-origin:left;animation:grow .9s cubic-bezier(.2,.8,.2,1) both .2s}
+.tab .bd{animation:pulse 1.8s infinite}
+#dsell,.greet .btn{animation:glow 2.4s ease-in-out infinite}
+.btn{position:relative;overflow:hidden}
+.btn:not(.g):not(.r):after{content:"";position:absolute;top:0;bottom:0;left:0;width:34%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-120%) skewX(-20deg);pointer-events:none}
+.btn:not(.g):not(.r):hover:after{animation:shine .7s ease}
+.stat,.panel,.oc,.pcard,.ncard{transition:transform .2s,box-shadow .2s,border-color .2s}
+.stat:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(60,45,10,.15)}
+.ov.on{animation:fade .2s ease}
+.toast{animation:toastin .4s cubic-bezier(.2,.8,.2,1)}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.55);transform:scale(0);animation:rip .6s ease-out forwards;pointer-events:none}
+.side .tab .rip,.chip .rip{background:rgba(217,178,90,.45)}.chip,.tab{position:relative;overflow:hidden}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.apop{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;width:min(380px,calc(100% - 24px));background:linear-gradient(150deg,var(--em),var(--em2));color:#eef5f0;border:1px solid rgba(217,178,90,.6);border-radius:18px;padding:14px 14px 12px;box-shadow:0 20px 50px rgba(0,0,0,.35);animation:slideD .5s cubic-bezier(.2,.8,.2,1)}
+.apop.out{opacity:0;transform:translate(-50%,-20px);transition:.3s}
+.apop h4{font:700 17px Georgia,serif;color:var(--gold2);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.apop h4 i{font-style:normal;display:inline-block;animation:ring 1.4s ease-in-out infinite;transform-origin:50% 0}
+@keyframes ring{0%,100%{transform:rotate(0)}10%{transform:rotate(16deg)}20%{transform:rotate(-14deg)}30%{transform:rotate(10deg)}40%{transform:rotate(-6deg)}50%{transform:rotate(0)}}
+.apop .ax{position:absolute;top:8px;right:10px;color:#b9d0c4;font-size:20px;line-height:1;padding:4px}
+.apop .al{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:9px 11px;margin-top:6px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff;transition:.15s;animation:up .4s ease both}
+.apop .al:hover,.apop .al:active{background:rgba(217,178,90,.28);border-color:var(--gold2)}
+.apop .al b{color:var(--gold2)}
+.apop .ab{height:3px;margin:10px -14px -12px;background:rgba(255,255,255,.12);border-radius:0 0 18px 18px;overflow:hidden}.apop .ab i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));animation:shrink 9s linear forwards}
+@keyframes shrink{from{width:100%}to{width:0}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -212,7 +298,46 @@ function showLogin(){
 }
 async function load(){
   try{D=await api('admin/data');}catch(e){if(e.message!=='login')showLogin();return}
-  draw();
+  draw();setTimeout(alertPop,700);
+}
+
+// ---------- motion helpers: count-up numbers, tap ripple, daily-summary popup ----------
+(function(){
+  const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function countUp(){
+    if(RM)return;
+    document.querySelectorAll('.stat b:not([data-an])').forEach(el=>{
+      el.dataset.an='1';const t=el.textContent.trim(),m=t.match(/^(Rs\. )?(-?[\d,]+)$/);if(!m)return;
+      const end=+m[2].replace(/,/g,''),pre=m[1]||'';if(!end||Math.abs(end)<2)return;
+      const t0=performance.now(),D=800,f=n=>pre+Math.round(n).toLocaleString('en-PK');
+      const step=now=>{const k=Math.min(1,(now-t0)/D),e=1-Math.pow(1-k,3);el.textContent=k<1?f(end*e):t;if(k<1)requestAnimationFrame(step)};
+      el.textContent=f(0);requestAnimationFrame(step);
+    });
+  }
+  new MutationObserver(()=>requestAnimationFrame(countUp)).observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
+  document.addEventListener('pointerdown',e=>{
+    if(RM)return;const b=e.target.closest('.btn,.tab,.chip');if(!b)return;
+    const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*1.6,s=document.createElement('span');
+    s.className='rip';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;
+    b.appendChild(s);setTimeout(()=>s.remove(),650);
+  },{passive:true});
+})();
+let ALERTED=false;
+function alertPop(){
+  if(ALERTED||!D)return;ALERTED=true;try{if(sessionStorage.getItem('zalert'))return;sessionStorage.setItem('zalert','1')}catch(e){}
+  const L=[];const pend=D.orders.filter(o=>o.status==='pending').length;
+  if(can('ord')&&pend)L.push(['🛍️',pend+' naye/pending order','ord']);
+  const due=D.orders.reduce((a,o)=>a+dueOf(o),0);if(can('ord')&&due>0)L.push(['🧾','Baqaya '+rs(due),'baq']);
+  const bk=D.orders.filter(o=>backN(o)>0).length;if(can('ord')&&bk)L.push(['📦',bk+' order maal ka intezar kar rahe','ord']);
+  if(can('prod')){const low=D.products.reduce((a,p)=>a+p.variants.filter(v=>v.stock<=Math.max(0,v.min||0)).length,0);if(low)L.push(['📉',low+' size kam ya khatam','prod'])}
+  if(!L.length)return;
+  const el=document.createElement('div');el.className='apop';
+  el.innerHTML=`<button class="ax" aria-label="Close">×</button><h4><i>🔔</i>Aaj ka hisaab</h4>${L.map((l,i)=>`<button class="al" data-t="${l[2]}" style="animation-delay:${.15+i*.08}s"><span>${l[0]} ${esc(l[1])}</span><b>›</b></button>`).join('')}<div class="ab"><i></i></div>`;
+  document.body.appendChild(el);
+  const close=()=>{el.classList.add('out');setTimeout(()=>el.remove(),320)};
+  el.querySelector('.ax').onclick=close;
+  el.querySelectorAll('.al').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw();close()});
+  setTimeout(close,9000);
 }
 const can=k=>!D||!D.me||(D.me.perms||[]).includes(k);
 try{localStorage.setItem('zno','1')}catch(e){} // owner's own visits are not counted as shop visitors
@@ -298,19 +423,19 @@ function dash(){
   const tot=days.reduce((a,x)=>({rev:a.rev+x.rev,profit:a.profit+x.profit,n:a.n+x.n}),{rev:0,profit:0,n:0});
   M(`<div class="greet"><div><h2 style="margin-bottom:2px">Good to see you, ${esc((D.me&&D.me.name)||'Owner')}</h2><span class="mut">How ${esc(D.settings.shopName||'your shop')} is doing today.</span></div>${can('sell')?'<button class="btn" id="dsell">🛒 New sale</button>':''}</div>
   <div class="cards">
-   <div class="stat"><span>Today's sales</span><b>${rs(sum(today))}</b><small class="mut">${today.length} orders</small></div>
-   ${prof?`<div class="stat"><span>Today's profit</span><b class="grn">${rs(pr(today))}</b><small class="mut">cost nikal kar</small></div>`:''}
-   <div class="stat"><span>This month</span><b>${rs(sum(month))}</b><small class="mut">${month.length} orders</small></div>
-   ${prof?`<div class="stat"><span>Profit this month</span><b class="grn">${rs(pr(month))}</b></div>`:''}
-   <div class="stat"><span>Total sales</span><b>${rs(sum(live))}</b><small class="mut">${live.length} orders</small></div>
-   <div class="stat"><span>Pending orders</span><b>${D.orders.filter(o=>o.status==='pending').length}</b></div>
-   <div class="stat"><span>Baqaya (udhaar)</span><b class="${D.orders.some(o=>dueOf(o)>0)?'red':''}">${rs(D.orders.reduce((a,o)=>a+dueOf(o),0))}</b><small class="mut">${new Set(D.orders.filter(o=>dueOf(o)>0).map(ckey)).size} customers</small></div>
-   <div class="stat"><span>Maal ka intezar</span><b class="${D.orders.some(o=>backN(o)>0)?'red':''}">${D.orders.filter(o=>backN(o)>0).length}</b><small class="mut">${D.orders.reduce((a,o)=>a+backN(o),0)} pcs customers ko dene hain</small></div>
-   <div class="stat"><span>Waiting for DC</span><b>${D.orders.filter(o=>o.dcSet===false&&o.status!=='cancelled').length}</b><small class="mut">set delivery charges</small></div>
-   <div class="stat"><span>Customer requests</span><b>${(D.requests||[]).filter(r=>r.status==='open').length}</b><small class="mut">out-of-stock demand</small></div>
-   <div class="stat"><span>Stock (units)</span><b>${D.products.reduce((s,p)=>s+stock(p),0)}</b><small class="mut">${D.products.length} products · Value ${rs(val)}</small></div>
-   <div class="stat"><span>Low stock</span><b style="color:var(--amber)">${low.length}</b><small class="mut">at or below minimum</small></div>
-   <div class="stat"><span>Out of stock</span><b class="red">${outN}</b><small class="mut">sizes with 0 left</small></div></div>
+   <div class="stat"><span><i class="si">💰</i>Today's sales</span><b>${rs(sum(today))}</b><small class="mut">${today.length} orders</small></div>
+   ${prof?`<div class="stat"><span><i class="si">📈</i>Today's profit</span><b class="grn">${rs(pr(today))}</b><small class="mut">cost nikal kar</small></div>`:''}
+   <div class="stat"><span><i class="si">📅</i>This month</span><b>${rs(sum(month))}</b><small class="mut">${month.length} orders</small></div>
+   ${prof?`<div class="stat"><span><i class="si">📈</i>Profit this month</span><b class="grn">${rs(pr(month))}</b></div>`:''}
+   <div class="stat"><span><i class="si">💰</i>Total sales</span><b>${rs(sum(live))}</b><small class="mut">${live.length} orders</small></div>
+   <div class="stat"><span><i class="si">⏳</i>Pending orders</span><b>${D.orders.filter(o=>o.status==='pending').length}</b></div>
+   <div class="stat"><span><i class="si">🧾</i>Baqaya (udhaar)</span><b class="${D.orders.some(o=>dueOf(o)>0)?'red':''}">${rs(D.orders.reduce((a,o)=>a+dueOf(o),0))}</b><small class="mut">${new Set(D.orders.filter(o=>dueOf(o)>0).map(ckey)).size} customers</small></div>
+   <div class="stat"><span><i class="si">📦</i>Maal ka intezar</span><b class="${D.orders.some(o=>backN(o)>0)?'red':''}">${D.orders.filter(o=>backN(o)>0).length}</b><small class="mut">${D.orders.reduce((a,o)=>a+backN(o),0)} pcs customers ko dene hain</small></div>
+   <div class="stat"><span><i class="si">🚚</i>Waiting for DC</span><b>${D.orders.filter(o=>o.dcSet===false&&o.status!=='cancelled').length}</b><small class="mut">set delivery charges</small></div>
+   <div class="stat"><span><i class="si">💬</i>Customer requests</span><b>${(D.requests||[]).filter(r=>r.status==='open').length}</b><small class="mut">out-of-stock demand</small></div>
+   <div class="stat"><span><i class="si">📉</i>Stock (units)</span><b>${D.products.reduce((s,p)=>s+stock(p),0)}</b><small class="mut">${D.products.length} products · Value ${rs(val)}</small></div>
+   <div class="stat"><span><i class="si">📉</i>Low stock</span><b style="color:var(--amber)">${low.length}</b><small class="mut">at or below minimum</small></div>
+   <div class="stat"><span><i class="si">📉</i>Out of stock</span><b class="red">${outN}</b><small class="mut">sizes with 0 left</small></div></div>
   <div class="panel"><div class="ph2"><div><h2 style="font-size:18px">Revenue${prof?' and profit':''}</h2><span class="mut">Y-axis Rs. mein · Last ${N} days · ${tot.n} sales · ${rs(tot.rev)}${prof?' · profit '+rs(tot.profit):''}</span></div>
    <div class="chips">${[7,30,90].map(d=>`<button class="chip ${d===N?'on':''}" data-dd="${d}">${d}d</button>`).join('')}</div></div>
    <div class="lg"><i style="background:var(--gold)"></i>Revenue (delivery ke baghair)${prof?'<i style="background:var(--green)"></i>Profit':''}</div>
@@ -440,7 +565,7 @@ function stockHist(q){
   const users=[...new Set(all.map(x=>x.by).filter(Boolean))];
   M(`<div class="bar" style="margin-bottom:6px"><button class="btn g s" id="shb">← Products</button></div><h2>Stock history</h2>
   <p class="mut">Jo bhi stock haath se add/remove hua (± Stock, Edit form, naya product) yahan likha hota hai: kisne, kab, kitna aur kyun. Bikri aur return/cancel Orders me dikhte hain.</p>
-  <div class="cards"><div class="stat"><span>Added</span><b class="grn">+${added}</b><small class="mut">units</small></div><div class="stat"><span>Removed</span><b class="red">${removed}</b><small class="mut">units</small></div><div class="stat"><span>Entries</span><b>${list.length}</b></div></div>
+  <div class="cards"><div class="stat"><span><i class="si">✨</i>Added</span><b class="grn">+${added}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">✨</i>Removed</span><b class="red">${removed}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">✨</i>Entries</span><b>${list.length}</b></div></div>
   <div class="bar"><input id="shq" placeholder="Perfume search..." value="${esc(SH.q)}"><select id="sht">${[['all','Add + Remove'],['add','Sirf add'],['rem','Sirf remove']].map(([v,l])=>`<option value="${v}" ${SH.t===v?'selected':''}>${l}</option>`).join('')}</select>
    <select id="shr">${[['all','Sab din'],['today','Aaj'],['7','7 din'],['30','30 din']].map(([v,l])=>`<option value="${v}" ${SH.r===v?'selected':''}>${l}</option>`).join('')}</select>
    <select id="shu"><option value="all">Sab log</option>${users.map(u=>`<option ${SH.u===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>
@@ -683,7 +808,7 @@ function histRes(){
     body=`<div class="panel"><table><thead><tr><th>Customer</th><th>Orders</th><th>Total spent</th><th>Perfumes bought</th><th>Last order</th></tr></thead><tbody>${cs.map(c=>`<tr><td><b>${esc(c.name)}</b>${c.n>1?' <span class="pill delivered">Repeat</span>':''}<br><span class="mut">${esc(c.phone)}${c.city?' · '+esc(c.city):''}</span></td><td>${c.n}</td><td>${rs(c.total)}</td>
      <td>${Object.entries(c.items).map(([n,q])=>`${esc(n)} ×${q}`).join('<br>')}</td><td class="mut">${new Date(c.last).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'})}</td></tr>`).join('')}</tbody></table></div>`;
   }else body=`<div class="panel">${ordTable(list.slice(0,150))}${list.length>150?'<p class="mut">Pehle 150 dikh rahe hain — filter se list chhoti karein.</p>':'<p class="mut">Order par tap karein to poori detail khulegi.</p>'}</div>`;
-  $('#hres').innerHTML=`<div class="cards"><div class="stat"><span>Records</span><b>${list.length}</b></div><div class="stat"><span>Sales (cancelled chhor kar)</span><b>${rs(tot)}</b></div><div class="stat"><span>Perfumes sold</span><b>${units}</b></div></div>`+body;
+  $('#hres').innerHTML=`<div class="cards"><div class="stat"><span><i class="si">✨</i>Records</span><b>${list.length}</b></div><div class="stat"><span><i class="si">💰</i>Sales (cancelled chhor kar)</span><b>${rs(tot)}</b></div><div class="stat"><span><i class="si">✨</i>Perfumes sold</span><b>${units}</b></div></div>`+body;
 }
 function histOpen(o){orderView(o)}
 
@@ -909,10 +1034,10 @@ async function dashVisits(){
   const t14=last(14),mx=Math.max(1,...t14.map(x=>x.u));
   const lab=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
   el.innerHTML=`<h3 style="margin:0 0 4px">👀 Website visitors</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">Alag alag log (unique). Aap ke apne phone/computer ki visit, jahan admin khola ho, nahi ginti jati.</div>
-   <div class="cards"><div class="stat"><span>Aaj</span><b>${S[S.length-1].u}</b><small class="mut">${S[S.length-1].v} visits</small></div>
-   <div class="stat"><span>Kal</span><b>${S[S.length-2].u}</b><small class="mut">${S[S.length-2].v} visits</small></div>
-   <div class="stat"><span>Pichle 7 din</span><b>${sum(last(7),'u')}</b><small class="mut">${sum(last(7),'v')} visits</small></div>
-   <div class="stat"><span>Pichle 30 din</span><b>${tot}</b><small class="mut">${orders30} online orders${tot?` · ${(orders30/tot*100).toFixed(1)}%`:''}</small></div></div>
+   <div class="cards"><div class="stat"><span><i class="si">✨</i>Aaj</span><b>${S[S.length-1].u}</b><small class="mut">${S[S.length-1].v} visits</small></div>
+   <div class="stat"><span><i class="si">✨</i>Kal</span><b>${S[S.length-2].u}</b><small class="mut">${S[S.length-2].v} visits</small></div>
+   <div class="stat"><span><i class="si">✨</i>Pichle 7 din</span><b>${sum(last(7),'u')}</b><small class="mut">${sum(last(7),'v')} visits</small></div>
+   <div class="stat"><span><i class="si">✨</i>Pichle 30 din</span><b>${tot}</b><small class="mut">${orders30} online orders${tot?` · ${(orders30/tot*100).toFixed(1)}%`:''}</small></div></div>
    <div style="display:flex;align-items:flex-end;gap:4px;height:90px;margin:14px 0 4px">${t14.map(x=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%" title="${lab(x.d)}: ${x.u}"><small class="mut" style="font-size:10px">${x.u||''}</small><div style="width:100%;max-width:22px;height:${Math.max(2,x.u/mx*70)}px;background:linear-gradient(var(--gold2,#d9b25a),var(--gold,#b88a2a));border-radius:4px 4px 0 0"></div></div>`).join('')}</div>
    <div class="mut" style="display:flex;justify-content:space-between;font-size:11.5px"><span>${lab(t14[0].d)}</span><span>pichle 14 din</span><span>${lab(t14[t14.length-1].d)}</span></div>
    <h4 style="margin:16px 0 6px">Log kahan se aaye (30 din)</h4>
@@ -930,7 +1055,7 @@ function baq(){
   const shown=list.filter(c=>!q||(c.name+' '+c.phone).toLowerCase().includes(q));
   const days=t=>Math.floor((Date.now()-t)/864e5);
   M(`<h2>Baqaya (udhaar)</h2><p class="mut">Jin customers ne maal le liya par paise baad me denge. Payment milne par "Payment mili" dabao, poora ya thora, sab record rehta hai.</p>
-  <div class="cards"><div class="stat"><span>Kul baqaya</span><b class="red">${rs(totDue)}</b><small class="mut">${list.length} customers</small></div></div>
+  <div class="cards"><div class="stat"><span><i class="si">🧾</i>Kul baqaya</span><b class="red">${rs(totDue)}</b><small class="mut">${list.length} customers</small></div></div>
   <div class="bar"><input id="bqs" placeholder="Naam ya phone search..." value="${esc(BQ.q)}"></div>
   ${shown.length?shown.map(c=>`<div class="ncard bq"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:16px">${esc(c.name)}</b><div class="mut" style="font-size:12.5px">${esc(c.phone||'phone nahi')} · ${days(c.oldest)} din purana</div></div><b class="low" style="font-size:18px">${rs(c.due)}</b></div>
    <div style="margin:8px 0">${c.orders.map(o=>`<div class="nl" data-oid="${esc(o.id)}" style="cursor:pointer"><span>${esc(o.id)} <span class="mut">${new Date(o.createdAt).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}</span></span><span>${rs(dueOf(o))} <small class="mut">/ ${rs(o.total)}</small></span></div>`).join('')}</div>
