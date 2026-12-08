@@ -341,13 +341,13 @@ function alertPop(){
 }
 const can=k=>!D||!D.me||(D.me.perms||[]).includes(k);
 try{localStorage.setItem('zno','1')}catch(e){} // owner's own visits are not counted as shop visitors
-const tabs=[['dash','Dashboard'],['sell','Sell (In-Store)'],['prod','Products'],['need','Requirement'],['ord','Orders'],['baq','Baqaya'],['deal','Deals'],['req','Requests'],['hist','History'],['rev','Reviews'],['acc','Accounts'],['off','Offers'],['set','Settings'],['staff','Staff']];
+const tabs=[['dash','Dashboard'],['sell','Sell (In-Store)'],['prod','Products'],['stk','Stock History'],['need','Requirement'],['ord','Orders'],['baq','Baqaya'],['deal','Deals'],['req','Requests'],['hist','History'],['rev','Reviews'],['acc','Accounts'],['off','Offers'],['set','Settings'],['staff','Staff']];
 function draw(){
   const pending=D.orders.filter(o=>o.status==='pending').length;
-  const vis=tabs.filter(([k])=>k==='staff'?(D.me&&D.me.owner):can(k==='need'?'prod':k==='baq'?'ord':k==='deal'?'off':k));if(!vis.some(([k])=>k===tab))tab=vis[0]?vis[0][0]:'dash';
+  const vis=tabs.filter(([k])=>k==='staff'?(D.me&&D.me.owner):can(k==='need'||k==='stk'?'prod':k==='baq'?'ord':k==='deal'?'off':k));if(!vis.some(([k])=>k===tab))tab=vis[0]?vis[0][0]:'dash';
   const pendRev=(D.reviews||[]).filter(r=>r.status==='pending').length;
   const openReq=(D.requests||[]).filter(r=>r.status==='open').length;
-  const IC={dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>',sell:'<path d="M6 6h15l-1.5 9h-12zM6 6 5 3H2M9 20a1 1 0 1 0 0 .01M18 20a1 1 0 1 0 0 .01"/>',baq:'<path d="M12 2v20M17 6.5H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/>',deal:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',need:'<path d="M9 5h11M9 12h11M9 19h11M3.5 5l1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2"/>',prod:'<path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/>',ord:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',req:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',rev:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',acc:'<path d="M3 20h18M6 20V10M12 20V4M18 20v-7"/>',off:'<path d="M20 12 12 20 3 11V3h8zM7.5 7.5h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 4.5a3.5 3.5 0 0 1 0 7M22 21v-1a5 5 0 0 0-4-4.9"/>'};
+  const IC={stk:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z"/>',sell:'<path d="M6 6h15l-1.5 9h-12zM6 6 5 3H2M9 20a1 1 0 1 0 0 .01M18 20a1 1 0 1 0 0 .01"/>',baq:'<path d="M12 2v20M17 6.5H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/>',deal:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/>',need:'<path d="M9 5h11M9 12h11M9 19h11M3.5 5l1 1 2-2M3.5 12l1 1 2-2M3.5 19l1 1 2-2"/>',prod:'<path d="M9 2h6v4l2 3v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l2-3z"/>',ord:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',req:'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',hist:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',rev:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',acc:'<path d="M3 20h18M6 20V10M12 20V4M18 20v-7"/>',off:'<path d="M20 12 12 20 3 11V3h8zM7.5 7.5h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',staff:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-1a6 6 0 0 1 12 0v1M16 4.5a3.5 3.5 0 0 1 0 7M22 21v-1a5 5 0 0 0-4-4.9"/>'};
   const dueN=new Set(D.orders.filter(o=>dueOf(o)>0).map(ckey)).size;
   const badge={ord:pending,baq:dueN,req:openReq,rev:pendRev};
   const logo=D.settings.logo?`<img src="/api/img/${D.settings.logo}" alt="">`:`<span class="lg0">Z</span>`;
@@ -357,7 +357,7 @@ function draw(){
   <div class="content"><div class="mtop">${brand}<a class="btn g s" href="/" target="_blank" style="text-decoration:none">Shop</a><button class="btn g s" id="pw2" aria-label="Change password">🔑</button><button class="btn g s" id="lo2">Logout</button></div><main id="main"></main></div></div>`;
   document.querySelectorAll('#pw,#pw2').forEach(b=>b.onclick=pwForm);document.querySelectorAll('#lo,#lo2').forEach(b=>b.onclick=async()=>{await api('admin/logout','POST');D=null;showLogin()});
   document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{tab=b.dataset.t;await load()});
-  ({dash,sell,prod,need,ord,baq,deal,req,hist,rev,acc,off,set,staff}[tab])();
+  ({dash,sell,prod,stk:stockHist,need,ord,baq,deal,req,hist,rev,acc,off,set,staff}[tab])();
 }
 const M=h=>{$('#main').innerHTML=h};
 function mobTables(){document.querySelectorAll('#main table').forEach(t=>{if(t.closest('.tblw')||t.dataset.rt)return;const ths=[...t.querySelectorAll('thead th')];if(ths.length<4){t.dataset.rt='0';return}
@@ -555,27 +555,29 @@ function prod(){
     const dl=e.target.closest('[data-d]');if(dl&&confirm('Delete this product permanently?')){await api('admin/product/'+dl.dataset.d,'DELETE');toast('Deleted');await load()}
   };
 }
-let SH={q:'',t:'all',u:'all',r:'all'};
+let SH={q:'',t:'all',u:'all',r:'all',k:'all'};
+const whoTag=(by,own)=>{const o=own!=null?own:by==='Owner';return `<span class="pill" style="${o?'background:linear-gradient(135deg,var(--gold2),var(--gold));color:#1b1608;border-color:transparent':'background:rgba(42,120,200,.12);color:var(--blue);border-color:rgba(42,120,200,.4)'};font-size:11.5px;padding:1px 9px">${o?'👑 Owner':'👤 '+esc(by||'?')}</span>`};
+const fdt=a=>new Date(a).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function stockHist(q){
-  if(q!==undefined)SH={q,t:'all',u:'all',r:'all'};
+  if(q!==undefined){SH={q,t:'all',u:'all',r:'all',k:'all'};if(tab!=='stk'){tab='stk';return draw()}}
   const all=D.stocklog||[],now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);
   const lim={all:0,today:t0.getTime(),'7':now-7*864e5,'30':now-30*864e5}[SH.r];
-  const list=all.filter(x=>(!SH.q||(x.pname+' '+x.size).toLowerCase().includes(SH.q.toLowerCase()))&&(SH.t==='all'||(SH.t==='add'?x.delta>0:x.delta<0))&&(SH.u==='all'||x.by===SH.u)&&(!lim||new Date(x.at).getTime()>=lim));
+  const list=all.filter(x=>(!SH.q||(x.pname+' '+x.size).toLowerCase().includes(SH.q.toLowerCase()))&&(SH.t==='all'||(SH.t==='add'?x.delta>0:x.delta<0))&&(SH.u==='all'||x.by===SH.u)&&(SH.k==='all'||(SH.k==='o'?x.k==='o':SH.k==='n'?/^Requirement/.test(x.reason||''):(x.k!=='o'&&!/^Requirement/.test(x.reason||''))))&&(!lim||new Date(x.at).getTime()>=lim));
   const added=list.filter(x=>x.delta>0).reduce((a,x)=>a+x.delta,0),removed=list.filter(x=>x.delta<0).reduce((a,x)=>a+x.delta,0);
   const users=[...new Set(all.map(x=>x.by).filter(Boolean))];
-  M(`<div class="bar" style="margin-bottom:6px"><button class="btn g s" id="shb">← Products</button></div><h2>Stock history</h2>
-  <p class="mut">Jo bhi stock haath se add/remove hua (± Stock, Edit form, naya product) yahan likha hota hai: kisne, kab, kitna aur kyun. Bikri aur return/cancel Orders me dikhte hain.</p>
-  <div class="cards"><div class="stat"><span><i class="si">✨</i>Added</span><b class="grn">+${added}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">✨</i>Removed</span><b class="red">${removed}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">✨</i>Entries</span><b>${list.length}</b></div></div>
+  M(`<h2>Stock History</h2>
+  <p class="mut">Stock me jo bhi badla yahan likha hai: kisne (👑 Owner ya 👤 staff), kab, kitna aur kyun. Haath se add/remove, bikri, return, cancel, requirement ka maal, sab.</p>
+  <div class="cards"><div class="stat"><span><i class="si">📥</i>Added</span><b class="grn">+${added}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">📤</i>Removed</span><b class="red">${removed}</b><small class="mut">units</small></div><div class="stat"><span><i class="si">🧾</i>Entries</span><b>${list.length}</b></div></div>
   <div class="bar"><input id="shq" placeholder="Perfume search..." value="${esc(SH.q)}"><select id="sht">${[['all','Add + Remove'],['add','Sirf add'],['rem','Sirf remove']].map(([v,l])=>`<option value="${v}" ${SH.t===v?'selected':''}>${l}</option>`).join('')}</select>
    <select id="shr">${[['all','Sab din'],['today','Aaj'],['7','7 din'],['30','30 din']].map(([v,l])=>`<option value="${v}" ${SH.r===v?'selected':''}>${l}</option>`).join('')}</select>
+   <select id="shk">${[['all','Sab kuch'],['m','Haath se (± Stock / Edit)'],['o','Bikri / Orders / Return'],['n','Requirement maal']].map(([v,l])=>`<option value="${v}" ${SH.k===v?'selected':''}>${l}</option>`).join('')}</select>
    <select id="shu"><option value="all">Sab log</option>${users.map(u=>`<option ${SH.u===u?'selected':''}>${esc(u)}</option>`).join('')}</select></div>
   <div class="ol">${list.length?list.slice(0,200).map(x=>`<div class="oc" style="cursor:default"><div class="oa"><b>${esc(x.pname)}</b> <span class="pill">${esc(x.size)}</span></div><div class="or"><b style="color:${x.delta>0?'var(--green)':'var(--red)'}">${x.delta>0?'+':''}${x.delta}</b></div>
    <div class="ob mut">${esc(x.reason||'—')}</div><div class="or mut">ab ${x.after}</div>
-   <div class="ob mut" style="grid-column:1/-1;font-size:12.5px">👤 ${esc(x.by||'?')} · ${new Date(x.at).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div>`).join(''):'<div class="panel mut">Abhi koi stock history nahi. Pehli baar ± Stock se add/remove karne par yahan aayegi.</div>'}</div>
+   <div class="ob mut" style="grid-column:1/-1;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${whoTag(x.by)} <span>${fdt(x.at)}</span></div></div>`).join(''):'<div class="panel mut">Abhi koi stock history nahi. Jab bhi stock badle ga ya bikri hogi, yahan aayegi.</div>'}</div>
   ${list.length>200?`<p class="mut">Pehli 200 entries dikh rahi hain — filter lagayein.</p>`:''}`);
-  $('#shb').onclick=()=>prod();
   const re=()=>stockHist();$('#shq').oninput=e=>{SH.q=e.target.value;clearTimeout(window.__sht);window.__sht=setTimeout(()=>{stockHist();const i=$('#shq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)};
-  $('#sht').onchange=e=>{SH.t=e.target.value;re()};$('#shr').onchange=e=>{SH.r=e.target.value;re()};$('#shu').onchange=e=>{SH.u=e.target.value;re()};
+  $('#sht').onchange=e=>{SH.t=e.target.value;re()};$('#shr').onchange=e=>{SH.r=e.target.value;re()};$('#shu').onchange=e=>{SH.u=e.target.value;re()};$('#shk').onchange=e=>{SH.k=e.target.value;re()};
 }
 function stockForm(p){
   const dl={};
@@ -660,6 +662,7 @@ function ordTable(list){
      <div class="oa"><b>${esc(o.id)}</b> <span class="pill">${on?'Online':'In-store'}</span> ${stChip(o)}</div><div class="or"><b>${rs(o.total)}</b></div>
      <div class="ob">${esc(o.customer.name||'Walk-in')}${o.customer.phone?' <span class="mut">· '+esc(o.customer.phone)+'</span>':''}</div><div class="or mut">${oTime(o)}</div>
      <div class="ob mut">${esc(first.name)} ${esc(first.size)} ×${first.qty}${more>0?' · +'+more+' more':''}</div><div class="or mut">${esc(o.payment)}</div>
+     ${(o.hist||[]).length>1?`<div class="ob mut" style="grid-column:1/-1;font-size:12px">✏️ ${esc(o.hist[o.hist.length-1].by)}${o.hist[o.hist.length-1].own?' (Owner)':''}: ${esc(o.hist[o.hist.length-1].act)}</div>`:''}
      ${flags.length?`<div class="of2">${flags.join(' ')}</div>`:''}</div>`}).join('')}</div>`;
 }
 function ord(){
@@ -673,7 +676,7 @@ function orderView(o){
   const tel=String(o.customer.phone||'').replace(/[^\d+]/g,'');
   const dt=new Date(o.createdAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const payOn=on&&o.payment!=='COD',invOk=!(on&&o.dcSet===false);
-  $('#modal').innerHTML=`<div class="oh"><div><h2 style="margin:0">${esc(o.id)}</h2><div class="mut">${dt} · ${on?'Online order':'In-store sale'}${o.by?' · by '+esc(o.by):''}</div></div>${stChip(o)}</div>
+  $('#modal').innerHTML=`<div class="oh"><div><h2 style="margin:0">${esc(o.id)}</h2><div class="mut">${dt} · ${on?'Online order':'In-store sale'}</div><div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="mut">Banaya:</span> ${o.by?whoTag(o.by):'<span class="pill">🌐 Customer (website)</span>'}${(o.hist||[]).length>1?`<span class="mut">· Aakhri badlav:</span> ${whoTag(o.hist[o.hist.length-1].by,o.hist[o.hist.length-1].own)}`:''}</div></div>${stChip(o)}</div>
   <div class="sec"><div class="st">Customer</div><b>${esc(o.customer.name||'Walk-in')}</b>
    ${o.customer.phone?`<div><a href="tel:${esc(tel)}" class="lk">📞 ${esc(o.customer.phone)}</a></div>`:''}
    ${o.customer.address?`<div class="mut">📍 ${esc(o.customer.address)}, ${esc(o.customer.city)}</div>`:''}${o.customer.note?`<div class="mut"><i>“${esc(o.customer.note)}”</i></div>`:''}</div>
@@ -697,6 +700,7 @@ function orderView(o){
    ${ed?`<button class="btn s" id="bfl" ${canFill(o)?'':'disabled'}>Maal aa gaya, complete karo</button>`:''}</div>`:''}
   ${on&&!cancelled?`<div class="sec"><div class="st">Delivery charges (DC)</div>${o.dcSet===false?'<div class="mut">Pehle DC set karein, tab invoice banegi.</div>':`<div>Abhi: <b>${rs(o.delivery)}</b></div>`}
    ${ed?`<div class="bar" style="margin:8px 0 0"><input type="number" id="vdc" min="0" max="5000" placeholder="DC Rs." value="${o.dcSet===false?'':o.delivery}" style="max-width:130px"><button class="btn s" id="vdcb">${o.dcSet===false?'Set DC':'Update DC'}</button></div>`:''}</div>`:''}
+  ${(o.hist||[]).length?`<div class="sec"><div class="st">📝 Kis ne kya kiya</div>${o.hist.slice().reverse().map(h=>`<div class="lrow" style="align-items:center"><span>${whoTag(h.by,h.own)} ${esc(h.act)}</span><span class="mut">${fdt(h.at)}</span></div>`).join('')}</div>`:''}
   ${ed&&!cancelled?`<div class="sec"><div class="st">Order status</div><div class="bar" style="margin:0"><select id="vst" style="max-width:190px">${['pending','confirmed','shipped','delivered'].map(x=>`<option ${o.status===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn s" id="vstb">Update status</button></div></div>`:''}
   <div class="sec"><div class="st">Invoice</div><div class="bar" style="margin:0">${invOk?`<a class="btn s" style="text-decoration:none" target="_blank" href="${invUrl(o)}">Invoice</a><a class="btn g s" style="text-decoration:none" target="_blank" href="${invUrl(o)}&slip=1">Slip</a><button class="btn g s" id="vwa">WhatsApp</button>`:'<span class="mut">DC set karne ke baad invoice/slip aur WhatsApp khulenge.</span>'}</div></div>
   ${ed?`<div class="sec"><div class="st">Return / Cancel</div>${cancelled?'<span class="mut">Cancelled'+(o.cancelReason?' — '+esc(o.cancelReason):'')+' (stock wapis ho chuka)</span>':'<div class="bar" style="margin:0"><button class="btn s" id="hp">Return item(s)</button><button class="btn r s" id="hx">Poora order cancel</button></div>'}${D.me&&D.me.owner?'<div class="bar" style="margin:8px 0 0"><button class="btn r s" id="hd">Delete invoice</button></div>':''}</div>`:''}
