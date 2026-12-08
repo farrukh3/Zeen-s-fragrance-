@@ -117,6 +117,17 @@ const TOO_MANY = { error: 'Bohat zyada koshishein. Thori der baad dobara try kar
 
 function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
 
+// every stock movement from orders is written to the stock log (who, when, how many, why)
+async function slog(products, lines, sign, reason, who) {
+  const at = new Date().toISOString(), log = (await db.get('stocklog')) || [], add = [];
+  for (const l of lines) {
+    const p = products.find((x) => x.id === l.pid), v = p && p.variants.find((x) => x.size === l.size);
+    if (!v || !(l.qty > 0)) continue;
+    add.push({ at, by: who, pid: p.id, pname: p.name, size: v.size, delta: sign * l.qty, after: v.stock, reason, k: 'o' });
+  }
+  if (add.length) await db.set('stocklog', add.reverse().concat(log).slice(0, 3000));
+}
+
 async function nextOrderId() {
   const n = await db.incr('order_counter');
   return { no: n, id: 'ZF-' + String(1000 + n) };
@@ -251,8 +262,10 @@ module.exports = async (req, res) => {
         deliveryNote: settings.deliveryMode === 'fixed' ? '' : settings.deliveryNote,
         dcSet: settings.deliveryMode === 'fixed',
         customer, lines, ...t, coupon: coupon && t.discount ? coupon.code : '',
+        hist: [{ at: new Date().toISOString(), by: 'Customer', own: false, act: 'Website se order diya' }],
       };
       await db.set('products', products);
+      await slog(products, L.physLines(lines), -1, 'Online order ' + id, 'Customer (website)');
       if (proof) await db.set('pay:' + id, proof);
       const orders = await getOrders();
       orders.unshift(order);
@@ -371,12 +384,18 @@ module.exports = async (req, res) => {
         const cu = o.customer || {}, d = String(cu.phone || '').replace(/\D/g, '').slice(-10), nm = String(cu.name || '').toLowerCase().trim();
         return d.length >= 10 ? d : nm && nm !== 'walk-in' ? 'n:' + nm : 'o:' + o.id;
       };
+      // activity trail on every order/invoice: who did what, when (owner and staff are told apart)
+      const ah = (o, act) => {
+        (o.hist = o.hist || []).push({ at: new Date().toISOString(), by: au.name, own: !!au.owner, act: str(act, 160) });
+        if (o.hist.length > 80) o.hist.splice(0, o.hist.length - 80);
+      };
       const PMETH = ['Cash', 'Bank Transfer', 'Easypaisa', 'JazzCash', 'Card'];
       const addPay = (o, amt, method, note) => {
         const a = Math.min(amt, dueOf(o));
         if (a <= 0) return 0;
         o.payments = (o.payments || []).concat([{ id: 'py_' + crypto.randomBytes(4).toString('hex'), at: new Date().toISOString(), amount: a, method, note, by: au.name }]);
         if (dueOf(o) <= 0) o.paid = true;
+        ah(o, 'Payment Rs. ' + a + ' (' + method + ')' + (note ? ' - ' + note : ''));
         return a;
       };
 
@@ -402,7 +421,7 @@ module.exports = async (req, res) => {
           log.unshift({ at, by: au.name, pid: p.id, pname: p.name, size: v.size, delta: c.delta, after: v.stock, reason });
         }
         await db.set('products', products);
-        await db.set('stocklog', log.slice(0, 1000));
+        await db.set('stocklog', log.slice(0, 3000));
         return send(200, { ok: true });
       }
 
@@ -477,7 +496,7 @@ module.exports = async (req, res) => {
         if (au.perms.has('acc')) n.billTotal = bill;
         n.status = 'done'; n.doneAt = at; n.doneBy = au.name;
         await db.set('products', products);
-        await db.set('stocklog', log.slice(0, 1000));
+        await db.set('stocklog', log.slice(0, 3000));
         await db.set('needs', list);
         return send(200, { ok: true, added: adds.length });
       }
@@ -503,7 +522,7 @@ module.exports = async (req, res) => {
           products = products.map((p) => ({ ...p, variants: p.variants.map(({ cost, ...v }) => v) }));
           orders = orders.map(L.stripCost);
         }
-        const stocklog = au.perms.has('prod') ? ((await db.get('stocklog')) || []).slice(0, 600) : [];
+        const stocklog = au.perms.has('prod') ? ((await db.get('stocklog')) || []).slice(0, 1200) : [];
         let needs = au.perms.has('prod') ? ((await db.get('needs')) || []) : [];
         if (!au.perms.has('acc')) needs = needs.map(({ billTotal, ...n }) => ({ ...n, lines: n.lines.map(({ unitCost, ...l }) => l) }));
         return send(200, {
@@ -553,7 +572,7 @@ module.exports = async (req, res) => {
         const ents = [], at = new Date().toISOString();
         if (old) for (const v of np.variants) { const ov = old.variants.find((x) => x.size === v.size); const d = v.stock - (ov ? ov.stock : 0); if (d) ents.push({ at, by: au.name, pid: np.id, pname: np.name, size: v.size, delta: d, after: v.stock, reason: ov ? 'Product edit se badla' : 'Naya size add kiya' }); }
         else for (const v of np.variants) if (v.stock > 0) ents.push({ at, by: au.name, pid: np.id, pname: np.name, size: v.size, delta: v.stock, after: v.stock, reason: 'Naya product (opening stock)' });
-        if (ents.length) await db.set('stocklog', ents.reverse().concat((await db.get('stocklog')) || []).slice(0, 1000));
+        if (ents.length) await db.set('stocklog', ents.reverse().concat((await db.get('stocklog')) || []).slice(0, 3000));
         return send(200, { ok: true, product: np });
       }
 
@@ -577,6 +596,7 @@ module.exports = async (req, res) => {
         o.delivery = amt;
         o.total = o.subtotal - o.discount + amt;
         o.dcSet = true;
+        ah(o, 'Delivery charges set: Rs. ' + amt);
         await db.set('orders', orders);
         return send(200, { ok: true, order: au.perms.has('acc') ? o : L.stripCost(o) });
       }
@@ -602,7 +622,7 @@ module.exports = async (req, res) => {
         const o = orders.find((x) => x.id === c);
         if (!o) return send(404, { error: 'Order nahi mila' });
         if (o.udhaar) { if (body.paid !== false) addPay(o, dueOf(o), o.payment === 'COD' ? 'Cash' : o.payment, ''); }
-        else o.paid = body.paid !== false;
+        else { o.paid = body.paid !== false; ah(o, o.paid ? 'Paid mark kiya' : 'Unpaid mark kiya'); }
         await db.set('orders', orders);
         return send(200, { ok: true });
       }
@@ -622,7 +642,9 @@ module.exports = async (req, res) => {
           L.applyStock(products, L.physLines(o.lines), +1);
           await db.set('products', products);
           await backSync(o.lines, -1);
+          await slog(products, L.physLines(o.lines), +1, 'Cancel ' + o.id, au.name);
         }
+        ah(o, 'Status: ' + o.status + ' → ' + status + (status === 'cancelled' && body.reason ? ' (' + str(body.reason, 80) + ')' : ''));
         o.status = status;
         if (status === 'cancelled') { o.cancelReason = str(body.reason, 200); o.cancelledAt = new Date().toISOString(); }
         if (status === 'delivered' && o.payment === 'COD' && !o.udhaar) o.paid = true;
@@ -637,20 +659,22 @@ module.exports = async (req, res) => {
         const o = orders.find((x) => x.id === c);
         if (!o || !o.backorder || o.status === 'cancelled') return send(404, { error: 'Is order me koi maal pending nahi' });
         const products = await getProducts();
-        let took = 0;
+        let took = 0; const takenL = [];
         for (const l of o.lines) {
           if (!(l.back > 0)) continue;
           const p = products.find((x) => x.id === l.pid), v = p && p.variants.find((x) => x.size === l.size);
           const t = v ? Math.min(l.back, Math.max(0, v.stock)) : 0;
           if (t <= 0) continue;
-          v.stock -= t; l.back -= t; took += t;
+          v.stock -= t; l.back -= t; took += t; takenL.push({ pid: l.pid, size: l.size, qty: t });
           if (l.back <= 0) delete l.back;
           await needSync(l.pid, l.name, l.size, -t);
         }
         if (!took) return send(400, { error: 'Abhi stock nahi aaya. Pehle Requirement se maal receive karein ya stock add karein.' });
         const left = o.lines.reduce((a, l) => a + (l.back || 0), 0);
         if (!left) o.backorder = false;
+        ah(o, 'Maal aa gaya: ' + took + ' pcs order me lagaya' + (left ? ' (' + left + ' abhi baqi)' : ''));
         await db.set('products', products);
+        await slog(products, takenL, -1, 'Backorder maal ' + o.id, au.name);
         await db.set('orders', orders);
         return send(200, { ok: true, took, left });
       }
@@ -681,6 +705,7 @@ module.exports = async (req, res) => {
         for (const bl of back) if (bl.fromBack) await needSync(bl.pid, bl.name, bl.size, -bl.fromBack);
         if (o.backorder && !newLines.some((l) => l.back > 0)) o.backorder = false;
         await db.set('products', products);
+        await slog(products, back.map((l) => ({ pid: l.pid, size: l.size, qty: l.qty })), +1, 'Return ' + o.id, au.name);
         const reason = str(body.reason, 200);
         if (!newLines.length) {
           o.status = 'cancelled'; o.cancelReason = reason || 'Poora return'; o.cancelledAt = new Date().toISOString();
@@ -694,6 +719,7 @@ module.exports = async (req, res) => {
           o.returns[o.returns.length - 1].refund = oldTotal - o.total;
           if (o.udhaar) o.paid = payRep(o) >= o.total;
         }
+        ah(o, newLines.length ? 'Return: ' + back.map((l) => l.name + ' ' + l.size + ' x' + (l.qty + (l.fromBack || 0))).join(', ') + ' (refund Rs. ' + (o.returns[o.returns.length - 1].refund) + ')' : 'Poora return - order cancel');
         await db.set('orders', orders);
         return send(200, { ok: true, total: o.total, cancelled: o.status === 'cancelled' });
       }
@@ -709,6 +735,7 @@ module.exports = async (req, res) => {
           L.applyStock(products, L.physLines(o.lines), +1);
           await db.set('products', products);
           await backSync(o.lines, -1);
+          await slog(products, L.physLines(o.lines), +1, 'Invoice delete ' + o.id, au.name);
         }
         await db.set('orders', orders.filter((x) => x.id !== c));
         await db.del('pay:' + c);
@@ -731,6 +758,7 @@ module.exports = async (req, res) => {
           if (o.paid && o.source === 'online' && o.payment !== 'COD') return send(400, { error: 'Is order ki online payment pehle se mil chuki hai' });
           o.udhaar = true; o.paid = false; o.payments = []; o.udhaarAt = new Date().toISOString();
         }
+        ah(o, body.on === false ? 'Udhaar hata diya' : 'Udhaar laga diya');
         await db.set('orders', orders);
         return send(200, { ok: true });
       }
@@ -817,8 +845,10 @@ module.exports = async (req, res) => {
         await db.set('products', products);
         if (hasBack) await backSync(lines, +1);
         const orders = await getOrders();
+        ah(order, hasBack ? 'Order banaya (kuch maal abhi baqi)' : callInfo ? 'Call/Delivery order banaya' : 'In-store sale banayi');
         orders.unshift(order);
         await db.set('orders', orders);
+        await slog(products, L.physLines(lines), -1, (callInfo ? 'Call order ' : 'Bikri ') + id, au.name);
         return send(200, { ok: true, order: au.perms.has('acc') ? order : L.stripCost(order) });
       }
 
