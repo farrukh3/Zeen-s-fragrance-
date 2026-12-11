@@ -170,7 +170,7 @@ module.exports = async (req, res) => {
     if (method === 'GET' && a === 'shop') {
       const [settings, products, reviews, deals] = await Promise.all([getSettings(), getProducts(), getReviews(), getDeals()]);
       const nowMs = Date.now();
-      const liveDeals = deals.filter((d) => dealLive(d, nowMs)).map(({ id, title, subtitle, items, price, start, end, image }) => ({ id, title, subtitle, items, price, start, end, image: image || '' }));
+      const liveDeals = deals.filter((d) => dealLive(d, nowMs)).map(({ id, title, subtitle, items, price, start, end, image, type, pool, pickN }) => ({ id, title, subtitle, items, price, start, end, image: image || '', type: type === 'pick' ? 'pick' : 'bundle', pool: type === 'pick' ? pool : undefined, pickN: type === 'pick' ? pickN : undefined }));
       const rv = reviews.filter((r) => r.status === 'approved').sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || '')).slice(0, 40)
         .map(({ id, name, rating, text, source, createdAt }) => ({ id, name, rating, text, source, createdAt }));
       return send(200, { settings, products: products.filter((p) => p.active).map((p) => L.publicProduct(p, settings)), reviews: rv, deals: liveDeals, now: nowMs });
@@ -234,14 +234,21 @@ module.exports = async (req, res) => {
           const d = deals.find((x) => x.id === String(it.deal));
           const n = L.clamp(Math.round(L.num(it.qty, 1)), 1, 10);
           if (!d || !dealLive(d)) return send(400, { error: 'Ek deal khatam ho chuki hai. Cart se hata kar dobara dekhein.' });
-          groups.push({ d, n, start: flat.length });
-          for (const di of d.items) flat.push({ pid: di.pid, size: di.size, qty: di.qty * n });
+          let its = d.items;
+          if (d.type === 'pick') { // customer chose which perfumes (from the deal's list) they want
+            const pk = Array.isArray(it.picks) ? it.picks.slice(0, 5).map((x) => ({ pid: String(x && x.pid), size: String(x && x.size), qty: 1 })) : [];
+            const okp = pk.length === d.pickN && new Set(pk.map((x) => x.pid + '|' + x.size)).size === pk.length && pk.every((x) => (d.pool || []).some((q) => q.pid === x.pid && q.size === x.size));
+            if (!okp) return send(400, { error: 'Deal ke liye perfume sahi se chune nahi gaye. Cart se hata kar dobara chunein.' });
+            its = pk;
+          }
+          groups.push({ d, n, start: flat.length, its });
+          for (const di of its) flat.push({ pid: di.pid, size: di.size, qty: di.qty * n });
         } else flat.push(it);
       }
       const lines = L.buildLines(flat, products, settings, { onlyActive: true });
       for (const g of groups) {
-        const seg = lines.slice(g.start, g.start + g.d.items.length);
-        const per = seg.map((l, j) => l.unit * g.d.items[j].qty); // normal value of one bundle, line by line
+        const seg = lines.slice(g.start, g.start + g.its.length);
+        const per = seg.map((l, j) => l.unit * g.its[j].qty); // normal value of one bundle, line by line
         const S = per.reduce((a, x) => a + x, 0) || 1;
         let acc = 0;
         seg.forEach((l, j) => {
@@ -951,12 +958,28 @@ module.exports = async (req, res) => {
         need('off');
         const body = await readBody(req);
         const products = await getProducts();
-        const items = (Array.isArray(body.items) ? body.items : []).slice(0, 6).map((it) => {
-          const p = products.find((x) => x.id === str(it.pid, 40)), v = p && p.variants.find((x) => x.size === str(it.size, 20));
-          const qty = Math.round(+it.qty);
-          return p && v && qty >= 1 && qty <= 5 ? { pid: p.id, size: v.size, qty } : null;
-        }).filter(Boolean);
-        if (!items.length) return send(400, { error: 'Kam az kam ek perfume (size ke saath) chunein' });
+        const isPick = body.type === 'pick';
+        let items = [], pool = [], pickN = 1;
+        if (isPick) {
+          // "any N perfume from this list for one price"
+          const seen = new Set();
+          pool = (Array.isArray(body.pool) ? body.pool : []).slice(0, 150).map((it) => {
+            const p = products.find((x) => x.id === str(it.pid, 40)), v = p && p.variants.find((x) => x.size === str(it.size, 20));
+            const k = p && v ? p.id + '|' + v.size : '';
+            if (!k || seen.has(k)) return null;
+            seen.add(k);
+            return { pid: p.id, size: v.size };
+          }).filter(Boolean);
+          pickN = L.clamp(Math.round(+body.pickN) || 1, 1, 3);
+          if (pool.length < pickN) return send(400, { error: 'Kam az kam ' + pickN + ' perfume list me chunein' });
+        } else {
+          items = (Array.isArray(body.items) ? body.items : []).slice(0, 6).map((it) => {
+            const p = products.find((x) => x.id === str(it.pid, 40)), v = p && p.variants.find((x) => x.size === str(it.size, 20));
+            const qty = Math.round(+it.qty);
+            return p && v && qty >= 1 && qty <= 5 ? { pid: p.id, size: v.size, qty } : null;
+          }).filter(Boolean);
+          if (!items.length) return send(400, { error: 'Kam az kam ek perfume (size ke saath) chunein' });
+        }
         const price = Math.round(+body.price);
         if (!(price > 0 && price <= 10000000)) return send(400, { error: 'Deal ki price likhein' });
         const st = Date.parse(body.start), en = Date.parse(body.end);
@@ -968,7 +991,7 @@ module.exports = async (req, res) => {
         const i = list.findIndex((x) => x.id === str(body.id, 40));
         const image = /^[a-f0-9]{16}$/.test(String(body.image || '')) ? String(body.image) : '';
         if (i >= 0 && list[i].image && list[i].image !== image) await db.del('img:' + list[i].image);
-        const rec = { image, id: i >= 0 ? list[i].id : 'd_' + crypto.randomBytes(5).toString('hex'), title, subtitle: str(body.subtitle, 100), items, price, start: new Date(st).toISOString(), end: new Date(en).toISOString(), active: body.active !== false, createdAt: i >= 0 ? list[i].createdAt : new Date().toISOString() };
+        const rec = { type: isPick ? 'pick' : 'bundle', pool, pickN, image, id: i >= 0 ? list[i].id : 'd_' + crypto.randomBytes(5).toString('hex'), title, subtitle: str(body.subtitle, 100), items, price, start: new Date(st).toISOString(), end: new Date(en).toISOString(), active: body.active !== false, createdAt: i >= 0 ? list[i].createdAt : new Date().toISOString() };
         if (i >= 0) list[i] = rec; else list.unshift(rec);
         await db.set('deals', list.slice(0, 30));
         return send(200, { ok: true, id: rec.id });
