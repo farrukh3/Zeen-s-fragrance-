@@ -973,7 +973,7 @@ function deal(){
   M(`<h2>Deals</h2><p class="mut">Thode waqt ki special offer: kuch perfumes ek hi price me (jaise Friday Special). Shop kholte hi customer ko popup aata hai aur waqt khatam hote hi offer khud band ho jata hai.</p>
   <div class="bar"><button class="btn" id="dn">+ Nayi deal</button></div>
   ${(D.deals||[]).length?D.deals.map(d=>{const [t,c]=st(d);return `<div class="ncard"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:16px">${esc(d.title)}</b><span class="pill ${c}">${t}</span></div>
-   <div class="mut" style="font-size:13.5px;margin:4px 0">${d.items.map(nm).map(esc).join(' + ')}</div>
+   <div class="mut" style="font-size:13.5px;margin:4px 0">${d.type==='pick'?`🎯 Customer koi bhi <b>${d.pickN}</b> perfume chune · list me ${d.pool.length} perfume (${[...new Set(d.pool.map(x=>x.size))].join(', ')})`:d.items.map(nm).map(esc).join(' + ')}</div>
    <div><b style="font-size:18px">${rs(d.price)}</b> <span class="mut">· ${dt(d.start)} se ${dt(d.end)}</span></div>
    ${t==='🔴 Live'?`<div class="mut" style="font-size:13px">Khatam hone me: ${dLeft(Date.parse(d.end)-now)}</div>`:''}
    <div class="bar" style="margin:10px 0 0"><button class="btn g s" data-de="${d.id}">Edit</button><button class="btn g s" data-dt="${d.id}">${d.active?'Band karo':'Chalu karo'}</button><button class="btn r s" data-dd="${d.id}">Delete</button></div></div>`}).join(''):'<div class="panel mut">Abhi koi deal nahi.</div>'}`);
@@ -985,16 +985,30 @@ function deal(){
 }
 function dealEdit(d){
   const rows=d?d.items.map(i=>({name:(D.products.find(p=>p.id===i.pid)||{}).name||'',size:i.size,qty:i.qty})):[{name:'',size:'',qty:1}];
-  const F={img:d?d.image||'':'',t:d?d.title:'',sb:d?d.subtitle:'',pr:d?d.price:'',s:d?dLoc(d.start):dLoc(Date.now()),e:d?dLoc(d.end):dLoc(Date.now()+864e5)};
+  const sizesAll=[...new Set(D.products.flatMap(p=>p.variants.map(v=>v.size)))],catsAll=[...new Set(D.products.map(p=>p.category).filter(Boolean))];
+  const F={type:d&&d.type==='pick'?'pick':'bundle',pool:d&&d.type==='pick'?(d.pool||[]).map(x=>x.pid+'|'+x.size):[],n:d&&d.pickN||1,psz:sizesAll.includes('50ml')?'50ml':(sizesAll[0]||''),pcat:'all',pq:'',img:d?d.image||'':'',t:d?d.title:'',sb:d?d.subtitle:'',pr:d?d.price:'',s:d?dLoc(d.start):dLoc(Date.now()),e:d?dLoc(d.end):dLoc(Date.now()+864e5)};
   const saveF=()=>{const g=i=>document.getElementById(i);if(g('dtl')){F.t=g('dtl').value;F.sb=g('dsb').value;F.pr=g('dpr').value;F.s=g('dst').value;F.e=g('den').value}};
+  const pkFilt=()=>D.products.filter(p=>p.active!==false&&p.variants.some(v=>v.size===F.psz)&&(F.pcat==='all'||p.category===F.pcat)&&(!F.pq||p.name.toLowerCase().includes(F.pq.toLowerCase())));
+  const pkList=()=>pkFilt().map(p=>{const v=p.variants.find(x=>x.size===F.psz),k=p.id+'|'+v.size;return `<label class="lrow" style="cursor:pointer;align-items:center"><span><input type="checkbox" data-pk="${esc(k)}" ${F.pool.includes(k)?'checked':''} style="width:auto;margin-right:8px">${esc(p.name)} <small class="${v.stock>0?'mut':'low'}">${v.stock>0?'stock '+v.stock:'❌ khatam'}</small></span><span class="mut">${rs(dFin(p,v))}</span></label>`}).join('')||'<div class="mut">Is size me koi perfume nahi mila.</div>';
+  const pkCnt=()=>{const by={};F.pool.forEach(k=>{const z=k.split('|')[1];by[z]=(by[z]||0)+1});return `<b>${F.pool.length}</b> perfume chune hain${F.pool.length?' ('+Object.entries(by).map(([z,n])=>z+': '+n).join(', ')+')':''}`};
+  const pickUI=()=>`<div class="sec" style="margin:0 0 8px"><div class="mut" style="margin-bottom:8px">Customer is list me se apni pasand ka perfume khud chunega aur deal price de ga. Jitne perfume aap list me daloge utne me se wo chun sake ga.</div>
+    <div class="g2"><label>Customer kitne perfume chune?<select id="pkn">${[1,2,3].map(n=>`<option ${F.n===n?'selected':''} value="${n}">${n}</option>`).join('')}</select></label><label>Kaun sa size dikhana hai<select id="pksz">${sizesAll.map(z=>`<option ${F.psz===z?'selected':''}>${esc(z)}</option>`).join('')}</select></label></div>
+    <div class="bar" style="margin:4px 0">${['all',...catsAll].map(c=>`<button class="chip ${F.pcat===c?'on':''}" data-pc="${esc(c)}">${c==='all'?'Sab':esc(c)}</button>`).join('')}</div>
+    <input id="pkq" placeholder="Perfume search..." value="${esc(F.pq)}">
+    <div class="bar" style="margin:8px 0"><button class="btn s" id="pkall">✅ Ye sab select karo</button><button class="btn g s" id="pknone">Ye sab hatao</button></div>
+    <div class="mut" id="pkc" style="margin-bottom:6px">${pkCnt()}</div>
+    <div id="pkl" style="max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 10px;background:#fff">${pkList()}</div></div>`;
   const draw_=()=>{
     M(`<div class="bar" style="margin-bottom:6px"><button class="btn g s" id="db">← Wapis</button></div><h2>${d?'Deal edit karo':'Nayi deal'}</h2>
     <label>Deal ka naam<input id="dtl" maxlength="60" placeholder="Friday Special Offer" value="${esc(F.t)}"></label>
     <label>Chhoti line (optional)<input id="dsb" maxlength="100" placeholder="Grab this amazing deal" value="${esc(F.sb)}"></label>
     <datalist id="dlp2">${D.products.map(p=>`<option value="${esc(p.name)}" label="${p.variants.some(v=>v.stock>0)?'✅ stock hai':'❌ khatam'}">`).join('')}</datalist>
-    <div class="st" style="margin:12px 0 6px;font-weight:700">Deal me kaun se perfume</div>
+    <div class="st" style="margin:12px 0 6px;font-weight:700">Deal ki kism</div>
+    <div class="bar" style="margin-top:0"><button class="chip ${F.type==='bundle'?'on':''}" data-ty="bundle">📦 Fixed set (sab perfume ek sath)</button><button class="chip ${F.type==='pick'?'on':''}" data-ty="pick">🎯 Koi bhi chuno (list me se)</button></div>
+    ${F.type==='pick'?pickUI():''}
+    <div ${F.type==='pick'?'hidden':''}><div class="st" style="margin:12px 0 6px;font-weight:700">Deal me kaun se perfume</div>
     <div id="dr">${rows.map((r,i)=>{const p=D.products.find(x=>x.name.toLowerCase()===r.name.trim().toLowerCase());return `<div class="nrow"><input class="rp" list="dlp2" placeholder="Perfume ka naam (list se chuno)" value="${esc(r.name)}" data-i="${i}"><select class="rs" data-i="${i}">${p?p.variants.map(v=>`<option value="${esc(v.size)}" ${v.size===r.size?'selected':''}>${v.stock>0?'✅':'❌'} ${esc(v.size)} (stock ${v.stock})</option>`).join(''):'<option value="">Size</option>'}</select><select class="rq" data-i="${i}">${[1,2,3,4,5].map(n=>`<option ${n===r.qty?'selected':''}>${n}</option>`).join('')}</select><span></span><button class="btn g nrx" data-x="${i}" aria-label="Hatao">✕</button></div>`}).join('')}</div>
-    <div class="bar"><button class="btn g" id="da">+ Aur perfume</button></div>
+    <div class="bar"><button class="btn g" id="da">+ Aur perfume</button></div></div>
     <div class="st" style="margin:12px 0 6px;font-weight:700">Poster / tasveer (optional)</div>
     <div class="sec" style="margin:0 0 8px"><span class="mut">Agar apni banai hui deal ki image (poster) lagayenge to customer ko popup me wahi poori image dikhegi, neeche countdown aur button ke saath. Na lagayein to site khud perfume aur price ka card bana degi.</span>
     ${F.img?`<img src="/api/img/${F.img}" alt="" style="width:100%;max-width:320px;border-radius:12px;display:block;margin:8px 0;border:1px solid var(--line)"><button class="btn g s" id="dpx">Image hatao</button>`:`<label class="btn g s" style="display:inline-block;margin-top:8px;cursor:pointer">📷 Image chunein<input id="dpf" type="file" accept="image/*" style="display:none"></label>`}</div>
@@ -1005,9 +1019,21 @@ function dealEdit(d){
     <div class="bar"><button class="btn" id="dsv" style="flex:1">Save deal</button></div>`);
     const sync=()=>{saveF();document.querySelectorAll('#dr .nrow').forEach((el,i)=>{rows[i]={name:el.querySelector('.rp').value,size:el.querySelector('.rs').value,qty:+el.querySelector('.rq').value}})};
     const items=()=>rows.map(r=>{const p=D.products.find(x=>x.name.toLowerCase()===r.name.trim().toLowerCase()),v=p&&p.variants.find(x=>x.size===r.size);return p&&v?{pid:p.id,size:v.size,qty:r.qty,p,v}:null}).filter(Boolean);
-    const sum=()=>{const it=items(),norm=it.reduce((a,i)=>a+dFin(i.p,i.v)*i.qty,0),cost=it.reduce((a,i)=>a+(+i.v.cost||0)*i.qty,0),pr=+$('#dpr').value||0;
+    const sum=()=>{if(F.type==='pick'){const pr=+$('#dpr').value||0,ps=F.pool.map(k=>{const[pid,z]=k.split('|'),p=D.products.find(x=>x.id===pid),v=p&&p.variants.find(x=>x.size===z);return p&&v?{p,v}:null}).filter(Boolean);$('#dsum').innerHTML=ps.length?`<div class="row"><span>List me perfume</span><b>${ps.length}</b></div><div class="row"><span>Normal price (sasta se mehnga)</span><b>${rs(Math.min(...ps.map(x=>dFin(x.p,x.v))))} – ${rs(Math.max(...ps.map(x=>dFin(x.p,x.v))))}</b></div>${pr?`<div class="row"><span>Deal price (customer dega)</span><b>${rs(pr)} ${F.n>1?'har '+F.n+' perfume ka':'har perfume ka'}</b></div>`:''}${can('acc')&&pr?`<div class="row"><span>Aap ka nuqsan agar sab se mehnga cost wala chune</span><b class="${ps.some(x=>(+x.v.cost||0)*F.n>pr)?'low':'grn2'}">${Math.max(...ps.map(x=>(+x.v.cost||0)))*F.n>pr?'Kuch perfume ki cost deal price se zyada hai!':'Sab ki cost deal price se kam'}</b></div>`:''}`:'<span class="mut">Perfume list me chunein.</span>';return}
+      const it=items(),norm=it.reduce((a,i)=>a+dFin(i.p,i.v)*i.qty,0),cost=it.reduce((a,i)=>a+(+i.v.cost||0)*i.qty,0),pr=+$('#dpr').value||0;
       $('#dsum').innerHTML=it.length?`<div class="row"><span>Normal price (sab ka)</span><b>${rs(norm)}</b></div>${pr?`<div class="row"><span>Customer ki bachat</span><b class="${pr<norm?'grn2':'low'}">${pr<norm?rs(norm-pr)+' ('+Math.round((norm-pr)/norm*100)+'%)':'Deal price normal se kam nahi!'}</b></div>`:''}${can('acc')&&pr?`<div class="row"><span>Cost ${rs(cost)} · Profit</span><b class="${pr-cost>=0?'grn2':'low'}">${rs(pr-cost)}</b></div>`:''}`:'<span class="mut">Perfume chunne par hisaab yahan dikhega.</span>'};
     $('#db').onclick=()=>deal();
+    document.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>{sync();F.type=b.dataset.ty;draw_()});
+    if(F.type==='pick'){
+      const upd=()=>{$('#pkc').innerHTML=pkCnt();sum()},fl=()=>{$('#pkl').innerHTML=pkList()};
+      $('#pkl').addEventListener('change',e=>{const k=e.target.dataset.pk;if(!k)return;if(e.target.checked){if(!F.pool.includes(k))F.pool.push(k)}else F.pool=F.pool.filter(x=>x!==k);upd()});
+      $('#pkq').addEventListener('input',e=>{F.pq=e.target.value;fl()});
+      $('#pksz').onchange=e=>{sync();F.psz=e.target.value;draw_()};
+      $('#pkn').onchange=e=>{F.n=+e.target.value;sum()};
+      document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{sync();F.pcat=b.dataset.pc;draw_()});
+      $('#pkall').onclick=()=>{pkFilt().forEach(p=>{const k=p.id+'|'+F.psz;if(!F.pool.includes(k))F.pool.push(k)});fl();upd()};
+      $('#pknone').onclick=()=>{const ks=pkFilt().map(p=>p.id+'|'+F.psz);F.pool=F.pool.filter(k=>!ks.includes(k));fl();upd()};
+    }
     const pf=$('#dpf');if(pf)pf.onchange=async()=>{const f=pf.files[0];if(!f)return;saveF();try{let q=.88,u;for(;q>.45;q-=.08){u=await resize(f,1100,'image/jpeg',q);if(u.length<850000)break}const r=await api('admin/image','POST',{dataUrl:u});F.img=r.id;sync();draw_()}catch(x){toast(x.message,1)}};
     const px=$('#dpx');if(px)px.onclick=()=>{sync();F.img='';draw_()};
     $('#dr').addEventListener('change',e=>{sync();if(e.target.classList.contains('rp')){const r=rows[+e.target.dataset.i],p=D.products.find(x=>x.name.toLowerCase()===r.name.trim().toLowerCase());r.size=p?p.variants[0].size:'';draw_();return}sum()});
@@ -1015,8 +1041,8 @@ function dealEdit(d){
     $('#dr').onclick=e=>{const x=e.target.closest('[data-x]');if(!x)return;sync();rows.splice(+x.dataset.x,1);if(!rows.length)rows.push({name:'',size:'',qty:1});draw_()};
     $('#da').onclick=()=>{sync();rows.push({name:'',size:'',qty:1});draw_()};
     document.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>{const s=new Date($('#dst').value||Date.now());let e;if(b.dataset.end==='mid'){e=new Date();e.setHours(23,59,0,0);if(e<=s)e.setDate(e.getDate()+1)}else e=new Date(s.getTime()+(+b.dataset.end)*36e5);$('#den').value=dLoc(e)});
-    $('#dsv').onclick=async()=>{sync();const it=items();if(!it.length)return toast('Kam az kam ek perfume chunein',1);
-      try{await api('admin/deal','POST',{id:d&&d.id,image:F.img,active:d?d.active:true,title:$('#dtl').value,subtitle:$('#dsb').value,price:+$('#dpr').value,start:new Date($('#dst').value).toISOString(),end:new Date($('#den').value).toISOString(),items:it.map(i=>({pid:i.pid,size:i.size,qty:i.qty}))});toast('Deal save ho gayi');await load()}catch(x){toast(x.message,1)}};
+    $('#dsv').onclick=async()=>{sync();const it=items(),pk=F.type==='pick';if(pk?F.pool.length<F.n:!it.length)return toast(pk?'Kam az kam '+F.n+' perfume list me chunein':'Kam az kam ek perfume chunein',1);
+      try{await api('admin/deal','POST',{type:F.type,pool:F.pool.map(k=>{const[pid,size]=k.split('|');return{pid,size}}),pickN:F.n,id:d&&d.id,image:F.img,active:d?d.active:true,title:$('#dtl').value,subtitle:$('#dsb').value,price:+$('#dpr').value,start:new Date($('#dst').value).toISOString(),end:new Date($('#den').value).toISOString(),items:pk?[]:it.map(i=>({pid:i.pid,size:i.size,qty:i.qty}))});toast('Deal save ho gayi');await load()}catch(x){toast(x.message,1)}};
     sum();
   };
   draw_();
