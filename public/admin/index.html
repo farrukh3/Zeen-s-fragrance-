@@ -602,6 +602,7 @@ function stockForm(p){
 }
 function pform(p){
   editing=p?JSON.parse(JSON.stringify(p)):{name:'',brand:"Zeen's Fragrance",category:'men',description:'',notes:{top:[],heart:[],base:[]},images:[],badge:'',featured:false,active:true,variants:[{size:'50ml',price:1500,cost:0,discount:0,stock:0},{size:'30ml',price:1000,cost:0,discount:0,stock:0}]};
+  if(p)editing.variants.forEach(v=>{v.base=v.stock}); // stock as it was when the form opened
   const e=editing;
   $('#modal').innerHTML=`<h2>${p?'Edit':'Add'} Product</h2>
   <div class="g2"><label>Name *<input id="f_name" value="${esc(e.name)}"></label><label>Brand<input id="f_brand" value="${esc(e.brand)}"></label></div>
@@ -626,12 +627,12 @@ function pform(p){
     try{await api('admin/product','POST',body);$('#ov').classList.remove('on');toast('Saved');await load()}catch(x){$('#f_er').textContent=x.message}
   };
 }
-function readVars(){editing.variants=[...document.querySelectorAll('.vr')].map(r=>({size:r.querySelector('.s').value,price:+r.querySelector('.p').value,cost:+r.querySelector('.c').value,discount:+r.querySelector('.d').value,stock:+r.querySelector('.k').value,min:+r.querySelector('.mn').value,oil:+r.querySelector('.o').value||0}))}
+function readVars(){editing.variants=[...document.querySelectorAll('.vr')].map(r=>({base:r.dataset.base===''||r.dataset.base==null?undefined:+r.dataset.base,size:r.querySelector('.s').value,price:+r.querySelector('.p').value,cost:+r.querySelector('.c').value,discount:+r.querySelector('.d').value,stock:+r.querySelector('.k').value,min:+r.querySelector('.mn').value,oil:+r.querySelector('.o').value||0}))}
 const OILQ=[10,13,15,18,21,30,36,42]; // usual oil grams: 30ml 10/13, 50ml 15/18/21, 100ml 30/36/42
 const oilG=(pid,size)=>{const p=D.products.find(x=>x.id===pid),v=p&&p.variants.find(x=>nSz(x.size)===nSz(size));return v&&v.oil>0?v.oil:0};
 const gm=g=>(Math.round(g*10)/10)+'g';
 function drawVars(){
-  $('#f_vars').innerHTML='<datalist id="doil">'+OILQ.map(g=>`<option value="${g}">`).join('')+'</datalist>'+editing.variants.map((v,i)=>`<div class="vr"><label>Size<input class="s" value="${esc(v.size)}" placeholder="50ml"></label><label>Price (Rs.)<input class="p" type="number" min="0" value="${v.price}"></label><label ${can('acc')?'':'style="display:none"'}>Cost (Rs.)<input class="c" type="number" min="0" value="${v.cost||0}"></label><label>Discount %<input class="d" type="number" min="0" max="95" value="${v.discount}"></label><label>Stock<input class="k" type="number" min="0" value="${v.stock}"></label><label>Min stock<input class="mn" type="number" min="0" value="${v.min==null?3:v.min}"></label><label>Oil (gram)<input class="o" type="number" step="0.1" min="0" list="doil" inputmode="decimal" value="${v.oil||''}" placeholder="gm"></label><button class="btn r s" data-rv="${i}">✕</button></div>`).join('');
+  $('#f_vars').innerHTML='<datalist id="doil">'+OILQ.map(g=>`<option value="${g}">`).join('')+'</datalist>'+editing.variants.map((v,i)=>`<div class="vr" data-base="${v.base!=null?v.base:''}"><label>Size<input class="s" value="${esc(v.size)}" placeholder="50ml"></label><label>Price (Rs.)<input class="p" type="number" min="0" value="${v.price}"></label><label ${can('acc')?'':'style="display:none"'}>Cost (Rs.)<input class="c" type="number" min="0" value="${v.cost||0}"></label><label>Discount %<input class="d" type="number" min="0" max="95" value="${v.discount}"></label><label>Stock<input class="k" type="number" min="0" value="${v.stock}"></label><label>Min stock<input class="mn" type="number" min="0" value="${v.min==null?3:v.min}"></label><label>Oil (gram)<input class="o" type="number" step="0.1" min="0" list="doil" inputmode="decimal" value="${v.oil||''}" placeholder="gm"></label><button class="btn r s" data-rv="${i}">✕</button></div>`).join('');
   $('#f_vars').onclick=e=>{const b=e.target.closest('[data-rv]');if(b){readVars();editing.variants.splice(+b.dataset.rv,1);drawVars()}};
 }
 function drawImgs(){
