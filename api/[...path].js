@@ -134,7 +134,7 @@ async function nextOrderId() {
 }
 
 // ---------- router ----------
-module.exports = async (req, res) => {
+const handler = async (req, res) => {
   const send = (status, data, headers = {}) => {
     res.statusCode = status;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -362,6 +362,13 @@ module.exports = async (req, res) => {
       const need = (p) => { if (!au.perms.has(p)) throw L.httpErr(403, 'Is kaam ki ijazat nahi hai'); };
       const NEED_SIZES = ['100ml', '50ml', '30ml', '10ml'];
       const normSize = (x) => String(x || '').toLowerCase().replace(/\s+/g, '');
+      // which variant of a product a requirement line belongs to: "10ml Tester" lines must land on the tester size, normal lines on the normal size
+      const pickVariant = (p, size, tester) => {
+        const base = (x) => normSize(x).replace(/tester|sample/g, ''); // '10ml Tester' -> '10ml'
+        const isT = (x) => /tester|sample/.test(normSize(x));
+        const same = p.variants.filter((x) => base(x.size) === size);
+        return tester ? same.find((x) => isT(x.size)) || same.find((x) => !isT(x.size)) : same.find((x) => !isT(x.size));
+      };
       // keeps the auto "Customer orders (backorder)" requirement list in step with orders waiting for stock
       const needSync = async (pid, pname, size, delta) => {
         const sz = normSize(size);
@@ -474,7 +481,7 @@ module.exports = async (req, res) => {
           if (!q) continue;
           const p = products.find((x) => x.id === l.pid);
           if (!p) return send(400, { error: l.pname + ' product ab maujood nahi' });
-          let v = p.variants.find((x) => normSize(x.size) === l.size), fresh = false;
+          let v = pickVariant(p, l.size, l.tester), fresh = false;
           if (!v) {
             fresh = true;
             const price = Math.round(+(pr[l.id] && pr[l.id].price));
@@ -568,6 +575,11 @@ module.exports = async (req, res) => {
         const products = await getProducts();
         const i = products.findIndex((p) => p.id === body.id);
         const old = i >= 0 ? products[i] : null;
+        // the form sends the stock it showed when it was opened (base): apply only what the user changed, so stock that arrived meanwhile (requirement, sales) is not wiped by an old form
+        if (old && Array.isArray(body.variants)) for (const v of body.variants) {
+          const ov = old.variants.find((x) => x.size === v.size);
+          if (ov && v && v.base != null && isFinite(+v.base)) v.stock = Math.max(0, Math.round(ov.stock + (+v.stock - +v.base)));
+        }
         const np = L.cleanProduct(body, old);
         if (!au.perms.has('acc')) for (const v of np.variants) { const ov = old && old.variants.find((x) => x.size === v.size); v.cost = ov ? ov.cost : 0; } // staff cannot see/change cost
         if (old) {
@@ -1088,4 +1100,20 @@ module.exports = async (req, res) => {
     if (!e.status) console.error(e);
     return send(e.status || 500, { error: e.status ? e.message : 'Server mein masla aaya, dobara try karein' });
   }
+};
+
+// One write at a time: products/orders are single records, so two requests changing stock at the same moment
+// (a sale + a requirement receive, two staff...) could overwrite each other. Writers queue up for a moment instead.
+module.exports = async (req, res) => {
+  const mut = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS' && !/(^|[?&/=])(visit|login)(\b|$)/.test(String(req.url || ''));
+  let got = false;
+  if (mut) {
+    try {
+      for (let i = 0; i < 60 && !got; i++) {
+        got = (await db.hit('lock:w', 8)) === 1;
+        if (!got) await new Promise((r) => setTimeout(r, 50));
+      }
+    } catch {}
+  }
+  try { return await handler(req, res); } finally { if (got) { try { await db.del('lock:w'); } catch {} } }
 };
