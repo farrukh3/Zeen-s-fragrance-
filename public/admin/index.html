@@ -1259,9 +1259,9 @@ function waOrder(o){
   if(onlinePaid&&o.delivery>0)m+=`\nPaid online: ${rs(o.total-o.delivery)}\nTo pay on delivery (delivery charges): ${rs(o.delivery)}`;
   else if(o.source!=='store')m+=o.payment==='COD'?`\nPayment: Cash on Delivery`:`\nPayment: ${o.payment} (${o.paid?'received':'pending'})`;
   if(o.source!=='store')m+=`\nEstimated delivery: ${days}`;
-  if(o.prevBal)m+=`\n\nPichla baqaya: ${rs(o.prevBal)}\nTotal ada karna: ${rs(o.total+o.prevBal)}`;
+  if(o.prevBal)m+=`\n\nPrevious balance: ${rs(o.prevBal)}\nTotal payable: ${rs(o.total+o.prevBal)}`;
   if(o.comment)m+=`\nNote: ${o.comment}`;
-  if(dueOf(o)>0)m+=`\n\nBaqaya (udhaar): ${rs(dueOf(o))}`;
+  if(dueOf(o)>0)m+=`\n\nBalance due: ${rs(dueOf(o))}`;
   m+=`\n\nInvoice: ${link}`;
   waOpen(o.customer.phone,m);
 }
