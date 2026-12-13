@@ -91,6 +91,41 @@ function visitSource(ref, qs) {
 }
 const getDeals = async () => (await db.get('deals')) || [];
 const dealLive = (d, now = Date.now()) => d.active !== false && now >= Date.parse(d.start) && now <= Date.parse(d.end);
+// cart/bill items that are deals are expanded into normal product lines (flat) ...
+function expandDeals(items, deals) {
+  const flat = [], groups = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    if (it && it.deal) {
+      const d = deals.find((x) => x.id === String(it.deal));
+      const n = L.clamp(Math.round(L.num(it.qty, 1)), 1, 10);
+      if (!d || !dealLive(d)) return { err: 'Ek deal khatam ho chuki hai. Cart se hata kar dobara dekhein.' };
+      let its = d.items;
+      if (d.type === 'pick') { // the buyer chose which perfumes (from the deal's list)
+        const pk = Array.isArray(it.picks) ? it.picks.slice(0, 5).map((x) => ({ pid: String(x && x.pid), size: String(x && x.size), qty: 1 })) : [];
+        const okp = pk.length === d.pickN && new Set(pk.map((x) => x.pid + '|' + x.size)).size === pk.length && pk.every((x) => (d.pool || []).some((q) => q.pid === x.pid && q.size === x.size));
+        if (!okp) return { err: 'Deal ke liye perfume sahi se chune nahi gaye. Cart se hata kar dobara chunein.' };
+        its = pk;
+      }
+      groups.push({ d, n, start: flat.length, its });
+      for (const di of its) flat.push({ pid: di.pid, size: di.size, qty: di.qty * n });
+    } else flat.push(it);
+  }
+  return { flat, groups };
+}
+// ... and priced so that each bundle adds up to its deal price
+function priceDeals(lines, groups) {
+  for (const g of groups) {
+    const seg = lines.slice(g.start, g.start + g.its.length);
+    const per = seg.map((l, j) => l.unit * g.its[j].qty); // normal value of one bundle, line by line
+    const S = per.reduce((a, x) => a + x, 0) || 1;
+    let acc = 0;
+    seg.forEach((l, j) => {
+      const share = j === seg.length - 1 ? g.d.price - acc : Math.round((g.d.price * per[j]) / S);
+      acc += share;
+      l.total = share * g.n; l.unit = Math.round(l.total / l.qty); l.deal = g.d.title;
+    });
+  }
+}
 const getExpenses = async () => (await db.get('expenses')) || [];
 const getRequests = async () => (await db.get('requests')) || [];
 const getStaff = async () => (await db.get('staff')) || [];
@@ -227,36 +262,11 @@ const handler = async (req, res) => {
           return send(400, { error: 'Yeh Transaction ID pehle kisi order mein use ho chuki hai. Sahi ID likhein.' });
       }
       // deal bundles in the cart are expanded into normal product lines, priced so that the bundle adds up to the deal price
-      const deals = await getDeals();
-      const flat = [], groups = [];
-      for (const it of Array.isArray(body.items) ? body.items : []) {
-        if (it && it.deal) {
-          const d = deals.find((x) => x.id === String(it.deal));
-          const n = L.clamp(Math.round(L.num(it.qty, 1)), 1, 10);
-          if (!d || !dealLive(d)) return send(400, { error: 'Ek deal khatam ho chuki hai. Cart se hata kar dobara dekhein.' });
-          let its = d.items;
-          if (d.type === 'pick') { // customer chose which perfumes (from the deal's list) they want
-            const pk = Array.isArray(it.picks) ? it.picks.slice(0, 5).map((x) => ({ pid: String(x && x.pid), size: String(x && x.size), qty: 1 })) : [];
-            const okp = pk.length === d.pickN && new Set(pk.map((x) => x.pid + '|' + x.size)).size === pk.length && pk.every((x) => (d.pool || []).some((q) => q.pid === x.pid && q.size === x.size));
-            if (!okp) return send(400, { error: 'Deal ke liye perfume sahi se chune nahi gaye. Cart se hata kar dobara chunein.' });
-            its = pk;
-          }
-          groups.push({ d, n, start: flat.length, its });
-          for (const di of its) flat.push({ pid: di.pid, size: di.size, qty: di.qty * n });
-        } else flat.push(it);
-      }
+      const ex = expandDeals(body.items, await getDeals());
+      if (ex.err) return send(400, { error: ex.err });
+      const { flat, groups } = ex;
       const lines = L.buildLines(flat, products, settings, { onlyActive: true });
-      for (const g of groups) {
-        const seg = lines.slice(g.start, g.start + g.its.length);
-        const per = seg.map((l, j) => l.unit * g.its[j].qty); // normal value of one bundle, line by line
-        const S = per.reduce((a, x) => a + x, 0) || 1;
-        let acc = 0;
-        seg.forEach((l, j) => {
-          const share = j === seg.length - 1 ? g.d.price - acc : Math.round((g.d.price * per[j]) / S);
-          acc += share;
-          l.total = share * g.n; l.unit = Math.round(l.total / l.qty); l.deal = g.d.title;
-        });
-      }
+      priceDeals(lines, groups);
       if (lines.reduce((a, l) => a + l.qty, 0) > 30) return send(400, { error: 'Itne zyada perfume ke liye humein WhatsApp par message karein' });
       if (await limited(req, 'orderph', 4, 3600, ':' + customer.phone.replace(/\D/g, ''))) return send(429, TOO_MANY);
       const coupon = coupons.find((x) => x.code === str(body.coupon, 30).toUpperCase());
@@ -540,7 +550,7 @@ const handler = async (req, res) => {
         let needs = au.perms.has('prod') ? ((await db.get('needs')) || []) : [];
         if (!au.perms.has('acc')) needs = needs.map(({ billTotal, ...n }) => ({ ...n, lines: n.lines.map(({ unitCost, ...l }) => l) }));
         return send(200, {
-          stocklog, needs, settings, products, orders, coupons, deals: au.perms.has('off') ? deals : [], expenses: seeCost ? expenses0 : [], requests, reviews: au.perms.has('rev') ? reviews : [],
+          stocklog, needs, settings, products, orders, coupons, deals: au.perms.has('off') || au.perms.has('sell') ? deals : [], expenses: seeCost ? expenses0 : [], requests, reviews: au.perms.has('rev') ? reviews : [],
           staff: au.owner ? staff.map(({ salt, hash, ...x }) => x) : [],
           me: { owner: au.owner, name: au.name, perms: [...au.perms] },
         });
@@ -815,7 +825,10 @@ const handler = async (req, res) => {
         need('sell');
         const body = await readBody(req);
         const [settings, products] = await Promise.all([getSettings(), getProducts()]);
-        const lines = L.buildLines(body.items, products, settings, { onlyActive: false, backorder: true });
+        const ex = expandDeals(body.items, await getDeals());
+        if (ex.err) return send(400, { error: ex.err });
+        const lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true });
+        priceDeals(lines, ex.groups);
         const hasBack = lines.some((l) => l.back > 0);
         if (hasBack) {
           const nm0 = str(body.customerName, 80), ph0 = str(body.customerPhone, 20);
