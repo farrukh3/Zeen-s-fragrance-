@@ -114,12 +114,15 @@ function render(){
     <div><span>Subtotal (list price)</span><span>${rs(listTotal)}</span></div>
     ${itemDisc?`<div class="g"><span>Product discount</span><span>- ${rs(itemDisc)}</span></div>`:''}
     ${o.discount?`<div class="g"><span>${o.coupon?'Coupon ('+esc(o.coupon)+')':'Extra discount'}</span><span>- ${rs(o.discount)}</span></div>`:''}
+    ${(o.extra||[]).map(x=>`<div><span>${esc(x.label)}</span><span>+ ${rs(x.amount)}</span></div>`).join('')}
     <div><span>Delivery</span><span>${o.delivery?rs(o.delivery):((o.deliveryNote&&o.dcSet===undefined)?'As per area':'FREE')}</span></div>
     <div class="t"><span>Total</span><span>${rs(o.total)}</span></div>
+    ${o.prevBal?`<div><span>Pichla baqaya (previous balance)</span><span>${rs(o.prevBal)}</span></div><div class="t"><span>Total payable</span><span>${rs(o.total+o.prevBal)}</span></div>`:''}
     ${saved?`<div class="g" style="margin-top:6px"><span>You saved</span><span>${rs(saved)}</span></div>`:''}
    </div>
    ${o.deliveryNote&&!o.delivery&&o.dcSet===undefined?`<div class="terms" style="margin-top:8px">${esc(o.deliveryNote)}</div>`:''}
    ${o.source!=='store'?`<div class="terms" style="margin-top:8px">Estimated delivery: ${esc(s.deliveryDays||'7 working days')}</div>`:''}
+   ${o.comment?`<div class="terms" style="margin-top:8px"><b>Note:</b> ${esc(o.comment)}</div>`:''}
    <div class="pay">${paid}</div>
    <div class="thanks"><b>Thank You!</b>${esc(s.invoiceNote||'')}</div>
    ${s.invoiceTerms?`<div class="terms"><b>Terms:</b> ${esc(s.invoiceTerms)}</div>`:''}
@@ -132,8 +135,11 @@ function render(){
     const items=o.lines.map(l=>`• ${l.name} ${l.size} x${l.qty} = ${rs(l.total)}`).join('\n');
     let msg=`Assalam o Alaikum ${cu.name||''},\nThank you for shopping with ${s.shopName}!\n\nOrder: ${o.id}\n${items}\n\nSubtotal: ${rs(o.subtotal)}`;
     if(o.discount)msg+=`\nDiscount: - ${rs(o.discount)}`;
+    (o.extra||[]).forEach(x=>{msg+=`\n${x.label}: ${rs(x.amount)}`});
     if(o.source!=='store')msg+=`\nDelivery charges: ${o.delivery?rs(o.delivery):'FREE'}`;
     msg+=`\nTotal: ${rs(o.total)}`;
+    if(o.prevBal)msg+=`\nPichla baqaya: ${rs(o.prevBal)}\nTotal payable: ${rs(o.total+o.prevBal)}`;
+    if(o.comment)msg+=`\nNote: ${o.comment}`;
     if(o.source!=='store')msg+=`\nEstimated delivery: ${s.deliveryDays||'7 working days'}`;
     msg+=`\n\nInvoice: ${link}`;
     window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank')}}
