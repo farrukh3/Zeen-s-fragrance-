@@ -117,7 +117,7 @@ function render(){
     ${(o.extra||[]).map(x=>`<div><span>${esc(x.label)}</span><span>+ ${rs(x.amount)}</span></div>`).join('')}
     <div><span>Delivery</span><span>${o.delivery?rs(o.delivery):((o.deliveryNote&&o.dcSet===undefined)?'As per area':'FREE')}</span></div>
     <div class="t"><span>Total</span><span>${rs(o.total)}</span></div>
-    ${o.prevBal?`<div><span>Pichla baqaya (previous balance)</span><span>${rs(o.prevBal)}</span></div><div class="t"><span>Total payable</span><span>${rs(o.total+o.prevBal)}</span></div>`:''}
+    ${o.prevBal?`<div><span>Previous balance</span><span>${rs(o.prevBal)}</span></div><div class="t"><span>Total payable</span><span>${rs(o.total+o.prevBal)}</span></div>`:''}
     ${saved?`<div class="g" style="margin-top:6px"><span>You saved</span><span>${rs(saved)}</span></div>`:''}
    </div>
    ${o.deliveryNote&&!o.delivery&&o.dcSet===undefined?`<div class="terms" style="margin-top:8px">${esc(o.deliveryNote)}</div>`:''}
@@ -138,7 +138,7 @@ function render(){
     (o.extra||[]).forEach(x=>{msg+=`\n${x.label}: ${rs(x.amount)}`});
     if(o.source!=='store')msg+=`\nDelivery charges: ${o.delivery?rs(o.delivery):'FREE'}`;
     msg+=`\nTotal: ${rs(o.total)}`;
-    if(o.prevBal)msg+=`\nPichla baqaya: ${rs(o.prevBal)}\nTotal payable: ${rs(o.total+o.prevBal)}`;
+    if(o.prevBal)msg+=`\nPrevious balance: ${rs(o.prevBal)}\nTotal payable: ${rs(o.total+o.prevBal)}`;
     if(o.comment)msg+=`\nNote: ${o.comment}`;
     if(o.source!=='store')msg+=`\nEstimated delivery: ${s.deliveryDays||'7 working days'}`;
     msg+=`\n\nInvoice: ${link}`;
