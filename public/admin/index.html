@@ -688,6 +688,7 @@ function orderView(o){
    ${o.customer.address?`<div class="mut">📍 ${esc(o.customer.address)}, ${esc(o.customer.city)}</div>`:''}${o.customer.note?`<div class="mut"><i>“${esc(o.customer.note)}”</i></div>`:''}</div>
   <div class="sec"><div class="st">Items</div><table style="min-width:0"><tbody>${o.lines.map(l=>`<tr><td>${esc(l.name)} <span class="mut">${esc(l.size)}</span><br><small class="mut">${rs(l.unit)} × ${l.qty}</small>${l.back?` <small class="low">⏳ ${l.back} pending</small>`:''}</td><td style="text-align:right">${rs(l.total)}</td></tr>`).join('')}
    <tr><td class="mut">Subtotal</td><td style="text-align:right">${rs(o.subtotal)}</td></tr>${o.discount?`<tr><td class="mut">Discount${o.coupon?' ('+esc(o.coupon)+')':''}</td><td style="text-align:right">− ${rs(o.discount)}</td></tr>`:''}
+   ${(o.extra||[]).map(x=>`<tr><td class="mut">${esc(x.label)}</td><td style="text-align:right">+ ${rs(x.amount)}</td></tr>`).join('')}
    ${on?`<tr><td class="mut">Delivery charges</td><td style="text-align:right">${o.dcSet===false?'<span class="pill pending">not set</span>':rs(o.delivery)}</td></tr>`:''}
    <tr><td><b>Total</b></td><td style="text-align:right"><b>${rs(o.total)}</b></td></tr>
    ${(o.returns||[]).map(r=>`<tr><td class="mut">Return ${new Date(r.at).toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}: ${r.items.map(x=>esc(x.name)+' ×'+x.qty).join(', ')}${r.reason?' ('+esc(r.reason)+')':''}</td><td class="low" style="text-align:right">− ${rs(r.refund)}</td></tr>`).join('')}
@@ -1158,7 +1159,7 @@ function drawBill(){
   const sub=L.reduce((s,l)=>s+l.unit*l.qty,0);
   const anyBack=L.some(l=>l.isDeal?l.short:l.qty>l.v.stock);
   const dcv=()=>CF.call?Math.max(0,Math.min(5000,Math.round(+CF.dc)||0)):0;
-  const tot=()=>Math.max(0,sub-(window._bd||0))+dcv();const advv=()=>CF.ud?Math.max(0,Math.round(+CF.adv)||0):0;
+  window._ex=window._ex||[];const exT=()=>window._ex.reduce((a,x)=>a+(Math.max(0,Math.round(+x.a)||0)),0);const tot=()=>Math.max(0,sub-(window._bd||0))+exT()+dcv();const advv=()=>CF.ud?Math.max(0,Math.round(+CF.adv)||0):0;
   const cust=CF.call?`<div class="sec" style="margin:6px 0"><div class="g2"><label>Customer name *<input id="cn" value="${esc(CF.name)}"></label><label>Phone *<input id="cp" type="tel" inputmode="tel" value="${esc(CF.phone)}"></label></div>
    <label>Address *<input id="ca" value="${esc(CF.address)}"></label>
    <div class="g2"><label>City<input id="cc" value="${esc(CF.city)}"></label><label>Delivery charges (DC) Rs.<input id="cd" type="number" inputmode="numeric" min="0" max="5000" placeholder="0" value="${esc(CF.dc)}"></label></div>
@@ -1172,17 +1173,25 @@ function drawBill(){
    ${anyBack?`<div class="sec bq" style="margin:6px 0"><b>⏳ Kuch maal stock me nahi</b><div class="mut">Ye order <b>pending</b> rahega aur kam maal Requirement list me khud chala jayega. Customer ka naam aur phone zaroori hai.</div></div>`:''}
    <div class="row"><span>Subtotal</span><span>${rs(sub)}</span></div>
    <label style="margin:6px 0">Extra discount (Rs.)<input id="bd" type="number" min="0" value="${window._bd||0}"></label>
+   <div class="sec" style="margin:6px 0"><div class="st">➕ Extra charges (gift packing waghera)</div>${window._ex.map((x,i)=>`<div class="g2" style="align-items:end"><label>Kis cheez ka<input data-exl="${i}" maxlength="40" placeholder="Jaise Gift packing" value="${esc(x.l)}"></label><label>Rs. <input data-exa="${i}" type="number" inputmode="numeric" min="0" placeholder="0" value="${esc(x.a)}"></label><button class="btn g s" data-exd="${i}" style="margin-bottom:2px">✕ hatao</button></div>`).join('')}<button class="btn g s" id="exadd" ${window._ex.length>=5?'disabled':''}>+ Charge lagao (gift packing, delivery, waghera)</button></div>
+   <label style="margin:6px 0">Pichla baqaya (Rs.) <small class="mut">— sirf invoice par dikhega, is bill ke total me nahi judega</small><input id="bpb" type="number" inputmode="numeric" min="0" placeholder="0" value="${window._pb||''}"></label>
+   <label style="margin:6px 0">Comment / note (invoice par likha aayega)<input id="bcm" maxlength="200" placeholder="Jaise: gift wrap, baqi paise Jumeraat tak" value="${esc(window._cm||'')}"></label>
    <label style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:600"><input type="checkbox" id="ccall" style="width:20px;height:20px;accent-color:var(--gold)" ${CF.call?'checked':''}>📞 Call / Delivery order (DC ke saath)</label>
    ${cust}
    <label style="flex-direction:row;display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:600"><input type="checkbox" id="cud" style="width:20px;height:20px;accent-color:var(--gold)" ${CF.ud?'checked':''}>Udhaar (paise baad me lenge)</label>
    ${CF.ud?`<div class="sec" style="margin:6px 0"><span class="mut">Udhaar ke liye customer ka naam aur phone zaroori hai.</span><label>Abhi kitne mile (advance, optional)<input id="cadv" type="number" inputmode="numeric" min="0" placeholder="0" value="${esc(CF.adv)}"></label></div>`:''}
+   <div class="row" id="bexr" style="${exT()?'':'display:none'}"><span>Extra charges</span><span id="bex">${rs(exT())}</span></div>
    ${CF.call?`<div class="row"><span>Delivery charges</span><span id="bdc">${rs(dcv())}</span></div>`:''}
    <div class="row t"><span>Total</span><span id="bt">${rs(tot())}</span></div>
    ${CF.ud?`<div class="row"><span>Baqaya (udhaar)</span><span id="bbq" class="low">${rs(Math.max(0,tot()-advv()))}</span></div>`:''}
    <button class="btn" id="bs" style="width:100%;margin-top:8px">${anyBack?'Pending order banao':CF.call?'Order banao (delivery)':'Complete Sale'}</button> <button class="btn g" id="bc" style="width:100%;margin-top:6px">Clear</button>`:'<span class="mut">Tap a size to add it to the bill.</span>';
-  const upd=()=>{const t=$('#bt');if(t)t.textContent=rs(tot());const q=$('#bbq');if(q)q.textContent=rs(Math.max(0,tot()-advv()));const d=$('#bdc');if(d)d.textContent=rs(dcv())};
+  const upd=()=>{const t=$('#bt');if(t)t.textContent=rs(tot());const q=$('#bbq');if(q)q.textContent=rs(Math.max(0,tot()-advv()));const d=$('#bdc');if(d)d.textContent=rs(dcv());const x=$('#bex');if(x){x.textContent=rs(exT());$('#bexr').style.display=exT()?'':'none'}};
   const d=$('#bd');if(d)d.oninput=()=>{window._bd=Math.max(0,+d.value||0);upd()};
-  $('#bl').oninput=e=>{const i=e.target.id,v=e.target.value;
+  $('#bl').oninput=e=>{const i=e.target.id,v=e.target.value,ds=e.target.dataset;
+    if(ds.exl!==undefined){window._ex[+ds.exl].l=v;return}
+    if(ds.exa!==undefined){window._ex[+ds.exa].a=v;upd();return}
+    if(i==='bpb'){window._pb=Math.max(0,Math.round(+v)||0);return}
+    if(i==='bcm'){window._cm=v;return}
     if(i==='cn')CF.name=v;else if(i==='cp')CF.phone=v;else if(i==='ca')CF.address=v;else if(i==='cc')CF.city=v;else if(i==='cd'){CF.dc=v;upd()}else if(i==='cadv'){CF.adv=v;upd()}else if(i==='bn')CF.wn=v;else if(i==='bp')CF.wp=v};
   $('#bl').onchange=e=>{const i=e.target.id;
     if(i==='ccall'){CF.call=e.target.checked;return drawBill()}
@@ -1192,17 +1201,19 @@ function drawBill(){
     if(i==='bpm')CF.wpm=e.target.value};
   $('#bl').onclick=async e=>{
     const m=e.target.closest('[data-m]'),pl=e.target.closest('[data-pl]');
+    if(e.target.id==='exadd'){if(window._ex.length<5)window._ex.push({l:'',a:''});return drawBill()}
+    if(e.target.dataset.exd!==undefined){window._ex.splice(+e.target.dataset.exd,1);return drawBill()}
     if(m){const l=bill[+m.dataset.m];l.qty--;if(l.qty<1)bill.splice(+m.dataset.m,1);return drawBill()}
     if(pl){const l=L[+pl.dataset.pl];if(l.qty<(l.isDeal?10:50))bill[+pl.dataset.pl].qty++;return drawBill()}
-    if(e.target.id==='bc'){bill=[];window._bd=0;CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};return drawBill()}
+    if(e.target.id==='bc'){bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};return drawBill()}
     if(e.target.id==='bs'){
-      const body=CF.call?{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,call:true,customerName:CF.name,customerPhone:CF.phone,address:CF.address,city:CF.city,dc:dcv(),payment:CF.pay,paid:CF.paid}
-        :{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,customerName:CF.wn,customerPhone:CF.wp,payment:CF.wpm};
+      const body=CF.call?{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,comment:window._cm||'',call:true,customerName:CF.name,customerPhone:CF.phone,address:CF.address,city:CF.city,dc:dcv(),payment:CF.pay,paid:CF.paid}
+        :{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,comment:window._cm||'',customerName:CF.wn,customerPhone:CF.wp,payment:CF.wpm};
       if(anyBack&&!CF.call){if(!CF.wn.trim()||CF.wp.replace(/\D/g,'').length<10)return toast('Jis perfume ka stock nahi, uske liye customer ka naam aur phone likhein',1)}
       if(CF.ud&&!CF.call){if(!CF.wn.trim())return toast('Udhaar ke liye customer ka naam likhein',1);if(CF.wp.replace(/\D/g,'').length<10)return toast('Udhaar ke liye sahi phone number likhein',1)}
       if(CF.call){if(!CF.name.trim())return toast('Customer ka naam likhein',1);if(CF.phone.replace(/\D/g,'').length<10)return toast('Sahi phone number likhein',1);if(!CF.address.trim())return toast('Address likhein',1)}
       try{const r=await api('admin/sale','POST',body);
-        bill=[];window._bd=0;CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};await load();saleDone(r.order);if(r.order.backorder)toast('Order pending hai, kam maal Requirement list me add ho gaya')}catch(x){toast(x.message,1)}
+        bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};await load();saleDone(r.order);if(r.order.backorder)toast('Order pending hai, kam maal Requirement list me add ho gaya')}catch(x){toast(x.message,1)}
     }
   };
 }
@@ -1242,11 +1253,14 @@ function waOrder(o){
   const onlinePaid=o.payment!=='COD'&&o.source!=='store'&&o.paid;
   let m=`Assalam o Alaikum ${o.customer.name||''},\nThank you for shopping with ${D.settings.shopName}!\n\nOrder: ${o.id}\n${items}\n\nSubtotal: ${rs(o.subtotal)}`;
   if(o.discount)m+=`\nDiscount: - ${rs(o.discount)}`;
+  (o.extra||[]).forEach(x=>{m+=`\n${x.label}: ${rs(x.amount)}`});
   if(o.source!=='store')m+=`\nDelivery charges: ${o.delivery?rs(o.delivery):'FREE'}`;
   m+=`\nTotal: ${rs(o.total)}`;
   if(onlinePaid&&o.delivery>0)m+=`\nPaid online: ${rs(o.total-o.delivery)}\nTo pay on delivery (delivery charges): ${rs(o.delivery)}`;
   else if(o.source!=='store')m+=o.payment==='COD'?`\nPayment: Cash on Delivery`:`\nPayment: ${o.payment} (${o.paid?'received':'pending'})`;
   if(o.source!=='store')m+=`\nEstimated delivery: ${days}`;
+  if(o.prevBal)m+=`\n\nPichla baqaya: ${rs(o.prevBal)}\nTotal ada karna: ${rs(o.total+o.prevBal)}`;
+  if(o.comment)m+=`\nNote: ${o.comment}`;
   if(dueOf(o)>0)m+=`\n\nBaqaya (udhaar): ${rs(dueOf(o))}`;
   m+=`\n\nInvoice: ${link}`;
   waOpen(o.customer.phone,m);
@@ -1275,7 +1289,7 @@ function accRange(){
   else if(ACC.p==='custom'){f=ACC.from?new Date(ACC.from+'T00:00:00'):null;t=ACC.to?new Date(ACC.to+'T23:59:59'):null}
   return [f,t];
 }
-const oRev=o=>o.subtotal-o.discount;
+const oRev=o=>o.subtotal-o.discount+(o.extraTotal||0);
 const oCost=o=>o.lines.reduce((a,l)=>a+(l.cost||0)*l.qty,0);
 const oItemDisc=o=>o.lines.reduce((a,l)=>a+(l.orig-l.unit)*l.qty,0);
 function agg(list){
