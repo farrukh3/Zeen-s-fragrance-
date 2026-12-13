@@ -623,7 +623,7 @@ const handler = async (req, res) => {
         if (o.status === 'cancelled') return send(400, { error: 'Cancelled order mein DC set nahi ho sakta' });
         const amt = L.clamp(Math.round(L.num(body.amount)), 0, 5000);
         o.delivery = amt;
-        o.total = o.subtotal - o.discount + amt;
+        o.total = o.subtotal - o.discount + amt + (o.extraTotal || 0);
         o.dcSet = true;
         ah(o, 'Delivery charges set: Rs. ' + amt);
         await db.set('orders', orders);
@@ -744,7 +744,7 @@ const handler = async (req, res) => {
           const discount = Math.round(subtotal * ratio);
           o.returns = (o.returns || []).concat([{ at: new Date().toISOString(), reason, refund: 0, items: back.map((l) => ({ name: l.name, size: l.size, qty: l.qty, amount: l.total })) }]);
           o.lines = newLines; o.subtotal = subtotal; o.discount = discount;
-          o.total = subtotal - discount + (o.delivery || 0);
+          o.total = subtotal - discount + (o.delivery || 0) + (o.extraTotal || 0);
           o.returns[o.returns.length - 1].refund = oldTotal - o.total;
           if (o.udhaar) o.paid = payRep(o) >= o.total;
         }
@@ -835,6 +835,11 @@ const handler = async (req, res) => {
           if (!nm0 || nm0.toLowerCase() === 'walk-in' || ph0.replace(/\D/g, '').length < 10) return send(400, { error: 'Jis perfume ka stock nahi, uske order ke liye customer ka naam aur sahi phone number likhein' });
         }
         const t = L.totals(lines, settings, null, body.discount, true);
+        // extra charges (gift packing etc.), previous balance (info only) and a comment for the invoice
+        const extra = (Array.isArray(body.extra) ? body.extra : []).slice(0, 5).map((x) => ({ label: str(x && x.label, 40) || 'Extra charge', amount: Math.max(0, Math.min(1000000, Math.round(+(x && x.amount)) || 0)) })).filter((x) => x.amount > 0);
+        const extraTotal = extra.reduce((a, x) => a + x.amount, 0);
+        t.total += extraTotal;
+        const prevBal = Math.max(0, Math.min(10000000, Math.round(+body.prevBal) || 0)), comment = str(body.comment, 200);
         const call = body.call === true; // phone / home-delivery order made by staff
         let callInfo = null;
         if (call) {
@@ -869,6 +874,9 @@ const handler = async (req, res) => {
           customer: { name: str(body.customerName, 80) || 'Walk-in', phone: str(body.customerPhone, 20), city: '', address: '', note: '' },
           lines, ...t, coupon: '',
         };
+        if (extra.length) { order.extra = extra; order.extraTotal = extraTotal; }
+        if (prevBal) order.prevBal = prevBal;
+        if (comment) order.comment = comment;
         if (hasBack) { order.status = 'pending'; order.backorder = true; }
         if (ud) {
           order.udhaar = true; order.paid = false; order.udhaarAt = order.createdAt; order.payments = [];
