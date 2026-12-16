@@ -710,11 +710,11 @@ function orderView(o){
   ${(o.hist||[]).length?`<div class="sec"><div class="st">📝 Kis ne kya kiya</div>${o.hist.slice().reverse().map(h=>`<div class="lrow" style="align-items:center"><span>${whoTag(h.by,h.own)} ${esc(h.act)}</span><span class="mut">${fdt(h.at)}</span></div>`).join('')}</div>`:''}
   ${ed&&!cancelled?`<div class="sec"><div class="st">Order status</div><div class="bar" style="margin:0"><select id="vst" style="max-width:190px">${['pending','confirmed','shipped','delivered'].map(x=>`<option ${o.status===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn s" id="vstb">Update status</button></div></div>`:''}
   <div class="sec"><div class="st">Invoice</div><div class="bar" style="margin:0">${invOk?`<a class="btn s" style="text-decoration:none" target="_blank" href="${invUrl(o)}">Invoice</a><a class="btn g s" style="text-decoration:none" target="_blank" href="${invUrl(o)}&slip=1">Slip</a><button class="btn g s" id="vwa">WhatsApp</button>`:'<span class="mut">DC set karne ke baad invoice/slip aur WhatsApp khulenge.</span>'}</div></div>
-  ${ed?`<div class="sec"><div class="st">Return / Cancel</div>${cancelled?'<span class="mut">Cancelled'+(o.cancelReason?' — '+esc(o.cancelReason):'')+' (stock wapis ho chuka)</span>':'<div class="bar" style="margin:0"><button class="btn s" id="hp">Return item(s)</button><button class="btn r s" id="hx">Poora order cancel</button></div>'}${D.me&&D.me.owner?'<div class="bar" style="margin:8px 0 0"><button class="btn r s" id="hd">Delete invoice</button></div>':''}</div>`:''}
+  ${ed?`<div class="sec"><div class="st">Return / Cancel</div>${cancelled?'<span class="mut">Cancelled'+(o.cancelReason?' — '+esc(o.cancelReason):'')+' (stock wapis ho chuka)</span>':'<div class="bar" style="margin:0"><button class="btn s" id="ha">➕ Perfume add karo</button><button class="btn s" id="hdt">✏️ Invoice edit (charges / baqaya / note)</button><button class="btn s" id="hp">Return item(s)</button><button class="btn r s" id="hx">Poora order cancel</button></div>'}${D.me&&D.me.owner?'<div class="bar" style="margin:8px 0 0"><button class="btn r s" id="hd">Delete invoice</button></div>':''}</div>`:''}
   <div class="bar" style="margin:0"><button class="btn g" id="hc" style="flex:1">Close</button></div>`;
   $('#ov').classList.add('on');
   const B=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
-  B('hc',()=>$('#ov').classList.remove('on'));B('vpf',()=>showProof(o));B('hp',()=>retForm(o));B('hx',()=>cancelOrd(o));B('hd',()=>delOrd(o));B('vwa',()=>waOrder(o));
+  B('hc',()=>$('#ov').classList.remove('on'));B('vpf',()=>showProof(o));B('hp',()=>retForm(o));B('ha',()=>addForm(o));B('hdt',()=>detForm(o));B('hx',()=>cancelOrd(o));B('hd',()=>delOrd(o));B('vwa',()=>waOrder(o));
   B('vpaid',async()=>{try{await api('admin/order/'+o.id+'/paid','POST',{paid:true});toast('Marked as paid');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
   B('bfl',async()=>{try{const r=await api('admin/order/'+o.id+'/fulfill','POST',{});toast(r.left?`${r.took} pcs lag gaye, ${r.left} abhi pending`:'Poora maal lag gaya. Ab order bhej sakte hain');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
   B('uon',async()=>{try{await api('admin/order/'+o.id+'/credit','POST',{on:true});toast('Udhaar mark ho gaya');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
@@ -746,6 +746,39 @@ function showProof(o){
   <div class="bar" style="margin:0">${!o.paid&&o.status!=='cancelled'?'<button class="btn" id="pfpaid">Paise mil gaye — Mark paid</button>':'<span class="pill delivered">Paid</span>'}<button class="btn g" id="pfx">Close</button></div>`;
   $('#ov').classList.add('on');$('#pfx').onclick=()=>$('#ov').classList.remove('on');
   const pp=$('#pfpaid');if(pp)pp.onclick=async()=>{try{await api('admin/order/'+o.id+'/paid','POST',{paid:true});toast('Marked as paid');$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}};
+}
+function detForm(o){
+  const ex=(o.extra||[]).map(x=>({l:x.label,a:x.amount}));
+  const draw=()=>{$('#modal').innerHTML=`<h2>✏️ Invoice edit — ${esc(o.id)}</h2><p class="mut">Ye sab customer ki invoice par English me dikhega.</p>
+  <div class="sec" style="margin:6px 0"><div class="st">➕ Extra charges (gift packing waghera)</div>${ex.map((x,i)=>`<div class="g2" style="align-items:end"><label>Kis cheez ka<input data-el="${i}" maxlength="40" value="${esc(x.l)}" placeholder="Gift packing"></label><label>Rs.<input data-ea="${i}" type="number" inputmode="numeric" min="0" value="${esc(x.a)}"></label><button class="btn g s" data-ed="${i}" style="margin-bottom:2px">✕ hatao</button></div>`).join('')}<button class="btn g s" id="eadd" ${ex.length>=5?'disabled':''}>+ Charge lagao</button></div>
+  <label>Pichla baqaya / Previous balance (Rs.) <small class="mut">— total me nahi judta, sirf invoice par</small><input id="epb" type="number" inputmode="numeric" min="0" value="${o.prevBal||''}"></label>
+  <label>Comment / note<input id="ecm" maxlength="200" value="${esc(o.comment||'')}"></label>
+  <div id="esum" class="mut" style="margin:6px 0"></div>
+  <div class="bar" style="margin:0"><button class="btn" id="ego">Save</button><button class="btn g" id="eno">Back</button></div>`;
+  const sm=()=>{const t=ex.reduce((a,x)=>a+(Math.max(0,Math.round(+x.a)||0)),0);$('#esum').innerHTML=`Naya total: <b>${rs(o.subtotal-(o.discount||0)+(o.delivery||0)+t)}</b>`};sm();
+  $('#modal').oninput=e=>{const d=e.target.dataset;if(d.el!==undefined)ex[+d.el].l=e.target.value;else if(d.ea!==undefined){ex[+d.ea].a=e.target.value;sm()}};
+  $('#modal').onclick=e=>{if(e.target.id==='eadd'&&ex.length<5){ex.push({l:'',a:''});draw()}else if(e.target.dataset.ed!==undefined){ex.splice(+e.target.dataset.ed,1);draw()}};
+  $('#eno').onclick=()=>{$('#modal').onclick=null;$('#modal').oninput=null;histOpen(o)};
+  $('#ego').onclick=async()=>{try{const r=await api('admin/order/'+o.id+'/details','POST',{extra:ex.map(x=>({label:x.l,amount:x.a})),prevBal:$('#epb').value,comment:$('#ecm').value});$('#modal').onclick=null;$('#modal').oninput=null;toast('Invoice update ho gayi — total '+rs(r.total));$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}}};
+  draw();
+}
+function addForm(o){
+  const sel={};
+  $('#modal').innerHTML=`<h2>➕ Perfume add — ${esc(o.id)}</h2><p class="mut">Customer ne baad me jo perfume liya wo chuno. Invoice me judega, stock kam hoga aur total badh jayega. ${o.paid||o.udhaar?'Jo paise pehle mil chuke wo wese hi rahenge, naya hissa baqaya (Unpaid) dikhega.':''}</p>
+  <input id="aq" placeholder="Search perfume..."><div id="al" style="max-height:34vh;overflow:auto;margin:8px 0"></div><div id="as" class="sec" style="margin:6px 0"></div>
+  <div class="bar" style="margin:0"><button class="btn" id="ago">Invoice me add karo</button><button class="btn g" id="ano">Back</button></div>`;
+  const key=(p,v)=>p.id+'|'+v.size,find=k=>{const[id,sz]=k.split('|'),p=D.products.find(x=>x.id===id);return p?{p,v:p.variants.find(x=>x.size===sz)}:null};
+  const unit=(v)=>{const g=D.settings.globalDiscount.pct||0;return Math.round(v.price*(1-Math.max(v.discount||0,g)/100))};
+  const sum=()=>{const ks=Object.keys(sel);let t=0;$('#as').innerHTML=ks.length?ks.map(k=>{const x=find(k);t+=unit(x.v)*sel[k];return `<div class="row" style="align-items:center"><span>${esc(x.p.name)} ${esc(x.v.size)}<br><small>${rs(unit(x.v))}${sel[k]>x.v.stock?' · <span class="low">stock me sirf '+x.v.stock+'</span>':''}</small></span><span><button class="btn g s" data-am="${esc(k)}">−</button> ${sel[k]} <button class="btn g s" data-ap="${esc(k)}">+</button></span></div>`}).join('')+`<div class="row t"><span>Add hone wali raqam</span><span>${rs(t)}</span></div><div class="row"><span>Naya total</span><span>${rs(o.total+t)}</span></div>`:'<span class="mut">Neeche se perfume ka size tap karo.</span>'};
+  const fl=()=>{const q=$('#aq').value.toLowerCase();$('#al').innerHTML=D.products.filter(p=>p.name.toLowerCase().includes(q)).slice(0,40).map(p=>`<div style="margin:4px 0"><b>${esc(p.name)}</b><div class="bar" style="margin:3px 0">${p.variants.map(v=>`<button class="btn g s" data-ak="${esc(key(p,v))}" ${v.stock<=0?'style="opacity:.5"':''}>${esc(v.size)} · ${rs(unit(v))} · ${v.stock>0?'stock '+v.stock:'❌ khatam'}</button>`).join('')}</div></div>`).join('')||'<span class="mut">Koi perfume nahi mila.</span>'};
+  fl();sum();$('#aq').oninput=fl;
+  $('#modal').onclick=e=>{const a=e.target.closest('[data-ak]'),m=e.target.closest('[data-am]'),pl=e.target.closest('[data-ap]');
+    if(a){const k=a.dataset.ak,x=find(k);if(x.v.stock<=(sel[k]||0))return toast('Is size ka stock khatam hai',1);sel[k]=(sel[k]||0)+1;sum()}
+    else if(pl){const k=pl.dataset.ap,x=find(k);if(sel[k]<Math.min(50,x.v.stock))sel[k]++;else toast('Stock itna nahi hai',1);sum()}
+    else if(m){const k=m.dataset.am;if(--sel[k]<1)delete sel[k];sum()}};
+  $('#ano').onclick=()=>{$('#modal').onclick=null;histOpen(o)};
+  $('#ago').onclick=async()=>{const items=Object.keys(sel).map(k=>{const[pid,size]=k.split('|');return{pid,size,qty:sel[k]}});if(!items.length)return toast('Koi perfume select nahi kiya',1);
+    try{const r=await api('admin/order/'+o.id+'/add','POST',{items});$('#modal').onclick=null;toast('Add ho gaya — naya total '+rs(r.total));$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}};
 }
 function retForm(o){
   $('#modal').innerHTML=`<h2>Return — ${esc(o.id)}</h2><p class="mut">Jo perfume wapis aaya uski quantity chunein. Wo stock me wapis add hoga aur invoice ka total apne aap kam ho jayega.</p>
