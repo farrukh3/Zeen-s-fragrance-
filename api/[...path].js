@@ -753,6 +753,64 @@ const handler = async (req, res) => {
         return send(200, { ok: true, total: o.total, cancelled: o.status === 'cancelled' });
       }
 
+      // edit invoice extras: extra charges, previous balance (info only) and note
+      if (method === 'POST' && b === 'order' && c && parts[3] === 'details') {
+        need('ord');
+        const body = await readBody(req);
+        const orders = await getOrders();
+        const o = orders.find((x) => x.id === c);
+        if (!o) return send(404, { error: 'Order nahi mila' });
+        if (o.status === 'cancelled') return send(400, { error: 'Cancelled order edit nahi ho sakta' });
+        const extra = (Array.isArray(body.extra) ? body.extra : []).slice(0, 5).map((x) => ({ label: str(x && x.label, 40) || 'Extra charge', amount: Math.max(0, Math.min(1000000, Math.round(+(x && x.amount)) || 0)) })).filter((x) => x.amount > 0);
+        const extraTotal = extra.reduce((a, x) => a + x.amount, 0), oldTotal = o.total;
+        const prevBal = Math.max(0, Math.min(10000000, Math.round(+body.prevBal) || 0)), comment = str(body.comment, 200);
+        if (extra.length) { o.extra = extra; o.extraTotal = extraTotal; } else { delete o.extra; delete o.extraTotal; }
+        if (prevBal) o.prevBal = prevBal; else delete o.prevBal;
+        if (comment) o.comment = comment; else delete o.comment;
+        o.total = o.subtotal - (o.discount || 0) + (o.delivery || 0) + extraTotal;
+        if (o.total > oldTotal && !o.udhaar && o.paid) {
+          o.udhaar = true; o.paid = false; o.udhaarAt = new Date().toISOString();
+          o.payments = [{ id: 'py_' + crypto.randomBytes(4).toString('hex'), at: o.createdAt, amount: oldTotal, method: PMETH.includes(o.payment) ? o.payment : 'Cash', note: 'Pehli payment', by: o.by || au.name }];
+        } else if (o.udhaar) o.paid = payRep(o) >= o.total;
+        ah(o, 'Invoice edit: extra charges Rs. ' + extraTotal + (prevBal ? ', pichla baqaya Rs. ' + prevBal : '') + (comment ? ', note likha' : '') + (o.total !== oldTotal ? ' (total Rs. ' + oldTotal + ' → Rs. ' + o.total + ')' : ''));
+        await db.set('orders', orders);
+        return send(200, { ok: true, total: o.total });
+      }
+
+      // add more perfumes to an existing invoice (customer took more later); stock goes down, total goes up
+      if (method === 'POST' && b === 'order' && c && parts[3] === 'add') {
+        need('ord');
+        const body = await readBody(req);
+        const orders = await getOrders();
+        const o = orders.find((x) => x.id === c);
+        if (!o) return send(404, { error: 'Order nahi mila' });
+        if (o.status === 'cancelled') return send(400, { error: 'Cancelled order me item add nahi ho sakta' });
+        const [settings, products] = await Promise.all([getSettings(), getProducts()]);
+        const items = (Array.isArray(body.items) ? body.items : []).map((x) => ({ pid: x && x.pid, size: x && x.size, qty: x && x.qty }));
+        const added = L.buildLines(items, products, settings, { onlyActive: false, backorder: false });
+        const addAmt = added.reduce((a, l) => a + l.total, 0);
+        const oldTotal = o.total;
+        L.applyStock(products, added, -1);
+        for (const l of added) {
+          const m = o.lines.find((x) => x.pid === l.pid && x.size === l.size && x.unit === l.unit && !x.deal && !x.back);
+          if (m) { m.qty += l.qty; m.total = m.unit * m.qty; } else o.lines.push(l);
+        }
+        o.subtotal = o.lines.reduce((a, l) => a + l.total, 0);
+        o.discount = Math.min(o.discount || 0, o.subtotal);
+        o.total = o.subtotal - o.discount + (o.delivery || 0) + (o.extraTotal || 0);
+        // a bill that was already paid now has a new unpaid part: show it as balance (baqaya)
+        if (!o.udhaar && o.paid) {
+          o.udhaar = true; o.paid = false; o.udhaarAt = new Date().toISOString();
+          o.payments = [{ id: 'py_' + crypto.randomBytes(4).toString('hex'), at: o.createdAt, amount: oldTotal, method: PMETH.includes(o.payment) ? o.payment : 'Cash', note: 'Pehli payment', by: o.by || au.name }];
+        } else if (o.udhaar) o.paid = payRep(o) >= o.total;
+        o.adds = (o.adds || []).concat([{ at: new Date().toISOString(), by: au.name, amount: addAmt, items: added.map((l) => ({ name: l.name, size: l.size, qty: l.qty, amount: l.total })) }]);
+        ah(o, 'Item add kiye: ' + added.map((l) => l.name + ' ' + l.size + ' x' + l.qty).join(', ') + ' (+Rs. ' + addAmt + ')');
+        await db.set('products', products);
+        await slog(products, added, -1, 'Invoice me add ' + o.id, au.name);
+        await db.set('orders', orders);
+        return send(200, { ok: true, total: o.total, added: addAmt });
+      }
+
       // permanently delete an order/invoice (owner only); stock goes back if it was not already cancelled
       if (method === 'DELETE' && b === 'order' && c) {
         if (!au.owner) throw L.httpErr(403, 'Sirf owner invoice delete kar sakta hai');
