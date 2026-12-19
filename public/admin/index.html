@@ -705,16 +705,16 @@ function orderView(o){
   ${backN(o)>0?`<div class="sec bq"><div class="st">⏳ Maal ka intezar</div>${o.lines.filter(l=>l.back>0).map(l=>{const v=((D.products.find(p=>p.id===l.pid)||{variants:[]}).variants.find(x=>x.size===l.size)||{stock:0});return `<div class="lrow"><span>${esc(l.name)} ${esc(l.size)}: <b>${l.back}</b> pending</span><span class="mut">abhi stock ${v.stock}</span></div>`}).join('')}
    <div class="mut" style="margin:6px 0">Ye maal Requirement list me chala gaya hai. Maal aane par (Requirement me "Maal aa gaya" karke) yahan "complete karo" dabayein, jitna stock hoga utna order me lag jayega, baaki pending rehga.</div>
    ${ed?`<button class="btn s" id="bfl" ${canFill(o)?'':'disabled'}>Maal aa gaya, complete karo</button>`:''}</div>`:''}
-  ${on&&!cancelled?`<div class="sec"><div class="st">Delivery charges (DC)</div>${o.dcSet===false?'<div class="mut">Pehle DC set karein, tab invoice banegi.</div>':`<div>Abhi: <b>${rs(o.delivery)}</b></div>`}
+  ${on&&!cancelled&&o.dcSet===false?`<div class="sec"><div class="st">Delivery charges (DC)</div><div class="mut">Pehle DC set karein, tab invoice banegi.</div>
    ${ed?`<div class="bar" style="margin:8px 0 0"><input type="number" id="vdc" min="0" max="5000" placeholder="DC Rs." value="${o.dcSet===false?'':o.delivery}" style="max-width:130px"><button class="btn s" id="vdcb">${o.dcSet===false?'Set DC':'Update DC'}</button></div>`:''}</div>`:''}
   ${(o.hist||[]).length?`<div class="sec"><div class="st">📝 Kis ne kya kiya</div>${o.hist.slice().reverse().map(h=>`<div class="lrow" style="align-items:center"><span>${whoTag(h.by,h.own)} ${esc(h.act)}</span><span class="mut">${fdt(h.at)}</span></div>`).join('')}</div>`:''}
   ${ed&&!cancelled?`<div class="sec"><div class="st">Order status</div><div class="bar" style="margin:0"><select id="vst" style="max-width:190px">${['pending','confirmed','shipped','delivered'].map(x=>`<option ${o.status===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn s" id="vstb">Update status</button></div></div>`:''}
   <div class="sec"><div class="st">Invoice</div><div class="bar" style="margin:0">${invOk?`<a class="btn s" style="text-decoration:none" target="_blank" href="${invUrl(o)}">Invoice</a><a class="btn g s" style="text-decoration:none" target="_blank" href="${invUrl(o)}&slip=1">Slip</a><button class="btn g s" id="vwa">WhatsApp</button>`:'<span class="mut">DC set karne ke baad invoice/slip aur WhatsApp khulenge.</span>'}</div></div>
-  ${ed?`<div class="sec"><div class="st">Return / Cancel</div>${cancelled?'<span class="mut">Cancelled'+(o.cancelReason?' — '+esc(o.cancelReason):'')+' (stock wapis ho chuka)</span>':'<div class="bar" style="margin:0"><button class="btn s" id="ha">➕ Perfume add karo</button><button class="btn s" id="hdt">✏️ Invoice edit (charges / baqaya / note)</button><button class="btn s" id="hp">Return item(s)</button><button class="btn r s" id="hx">Poora order cancel</button></div>'}${D.me&&D.me.owner?'<div class="bar" style="margin:8px 0 0"><button class="btn r s" id="hd">Delete invoice</button></div>':''}</div>`:''}
+  ${ed?`<div class="sec"><div class="st">Edit / Cancel</div>${cancelled?'<span class="mut">Cancelled'+(o.cancelReason?' — '+esc(o.cancelReason):'')+' (stock wapis ho chuka)</span>':'<div class="bar" style="margin:0"><button class="btn" id="hed">✏️ Invoice edit (naam · perfume · price · return · charges · note)</button><button class="btn r s" id="hx">Poora order cancel</button></div>'}${D.me&&D.me.owner?'<div class="bar" style="margin:8px 0 0"><button class="btn r s" id="hd">Delete invoice</button></div>':''}</div>`:''}
   <div class="bar" style="margin:0"><button class="btn g" id="hc" style="flex:1">Close</button></div>`;
   $('#ov').classList.add('on');
   const B=(id,f)=>{const e=$('#'+id);if(e)e.onclick=f};
-  B('hc',()=>$('#ov').classList.remove('on'));B('vpf',()=>showProof(o));B('hp',()=>retForm(o));B('ha',()=>addForm(o));B('hdt',()=>detForm(o));B('hx',()=>cancelOrd(o));B('hd',()=>delOrd(o));B('vwa',()=>waOrder(o));
+  B('hc',()=>$('#ov').classList.remove('on'));B('vpf',()=>showProof(o));B('hed',()=>editForm(o));B('hx',()=>cancelOrd(o));B('hd',()=>delOrd(o));B('vwa',()=>waOrder(o));
   B('vpaid',async()=>{try{await api('admin/order/'+o.id+'/paid','POST',{paid:true});toast('Marked as paid');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
   B('bfl',async()=>{try{const r=await api('admin/order/'+o.id+'/fulfill','POST',{});toast(r.left?`${r.took} pcs lag gaye, ${r.left} abhi pending`:'Poora maal lag gaya. Ab order bhej sakte hain');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
   B('uon',async()=>{try{await api('admin/order/'+o.id+'/credit','POST',{on:true});toast('Udhaar mark ho gaya');reopenOrd(o.id)}catch(x){toast(x.message,1)}});
@@ -746,6 +746,60 @@ function showProof(o){
   <div class="bar" style="margin:0">${!o.paid&&o.status!=='cancelled'?'<button class="btn" id="pfpaid">Paise mil gaye — Mark paid</button>':'<span class="pill delivered">Paid</span>'}<button class="btn g" id="pfx">Close</button></div>`;
   $('#ov').classList.add('on');$('#pfx').onclick=()=>$('#ov').classList.remove('on');
   const pp=$('#pfpaid');if(pp)pp.onclick=async()=>{try{await api('admin/order/'+o.id+'/paid','POST',{paid:true});toast('Marked as paid');$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}};
+}
+function editForm(o){
+  const on=o.source!=='store',dcOk=on||o.channel==='call';
+  const E={c:{name:o.customer.name||'',phone:o.customer.phone||'',city:o.customer.city||'',address:o.customer.address||'',note:o.customer.note||''},
+    l:o.lines.map((l,i)=>({i,pid:l.pid,size:l.size,name:l.name,qty:l.qty,unit:l.unit,old:l.qty})),
+    dis:o.discount||0,dc:o.dcSet===false?'':(o.delivery||0),ex:(o.extra||[]).map(x=>({l:x.label,a:x.amount})),pb:o.prevBal||'',cm:o.comment||'',rs:'',q:''};
+  const vOf=(x)=>{const p=D.products.find(a=>a.id===x.pid);return p&&p.variants.find(v=>v.size===x.size)};
+  const nn=v=>Math.max(0,Math.round(+v)||0);
+  const calc=()=>{const sub=E.l.reduce((a,x)=>a+nn(x.unit)*x.qty,0),dis=Math.min(sub,nn(E.dis)),ex=E.ex.reduce((a,x)=>a+nn(x.a),0),dc=dcOk?nn(E.dc):(o.delivery||0);return{sub,dis,ex,dc,total:sub-dis+dc+ex}};
+  const sm=()=>{const c=calc(),d=c.total-o.total;$('#xsum').innerHTML=`Subtotal ${rs(c.sub)}${c.dis?' − discount '+rs(c.dis):''}${c.ex?' + charges '+rs(c.ex):''}${dcOk&&c.dc?' + delivery '+rs(c.dc):''}<br>Naya total: <b>${rs(c.total)}</b> <span class="mut">(pehle ${rs(o.total)}${d?' · '+(d>0?'+':'−')+rs(Math.abs(d)):''})</span>${d<0?'<br><span class="low">Customer ko wapis karne ki raqam: '+rs(-d)+'</span>':''}`;
+    E.l.forEach((x,k)=>{const e=$('#xt'+k);if(e)e.textContent=x.qty?rs(nn(x.unit)*x.qty):'hata diya'})};
+  const draw=()=>{
+    const q=E.q.toLowerCase(),res=q?D.products.filter(p=>p.name.toLowerCase().includes(q)).slice(0,12):[];
+    $('#modal').innerHTML=`<h2>✏️ Invoice edit — ${esc(o.id)}</h2><p class="mut">Yahin se sab badlo, aakhir me Save dabao. Perfume ki quantity kam karoge to stock wapis aayega (return), badhaoge to stock se kam hoga. Quantity 0 = perfume hat jayega.</p>
+    <div class="sec" style="margin:6px 0"><div class="st">Customer</div>
+     <div class="g2"><label>Naam<input data-c="name" maxlength="80" value="${esc(E.c.name)}"></label><label>Phone<input data-c="phone" maxlength="20" inputmode="tel" value="${esc(E.c.phone)}"></label></div>
+     <div class="g2"><label>City<input data-c="city" maxlength="50" value="${esc(E.c.city)}"></label><label>Address<input data-c="address" maxlength="300" value="${esc(E.c.address)}"></label></div>
+     <label>Customer note<input data-c="note" maxlength="300" value="${esc(E.c.note)}"></label></div>
+    <div class="sec" style="margin:6px 0"><div class="st">Perfumes</div>${E.l.map((x,k)=>{const v=vOf(x),mx=x.i===undefined?(v?v.stock:0):x.old+(v?v.stock:0);return `<div class="row" style="align-items:center;gap:6px;${x.qty?'':'opacity:.55'}"><span style="flex:1;min-width:0">${esc(x.name)} <small class="mut">${esc(x.size)}</small><br><small>Rs. <input data-xu="${k}" type="number" inputmode="numeric" min="0" value="${esc(x.unit)}" style="width:92px;display:inline-block;padding:4px 8px"> × <b>${x.qty}</b> = <b id="xt${k}"></b></small>${x.qty>x.old&&x.i!==undefined?' <small class="grn2">+'+(x.qty-x.old)+' add</small>':''}${x.qty<x.old?' <small class="low">−'+(x.old-x.qty)+' return</small>':''}</span><span style="white-space:nowrap"><button class="btn g s" data-xm="${k}">−</button> <button class="btn g s" data-xp="${k}" ${x.qty>=mx?'disabled':''}>+</button></span></div>`}).join('')}
+     <input id="xq" placeholder="➕ Naya perfume dhoondo..." value="${esc(E.q)}" style="margin-top:8px">
+     ${res.map(p=>`<div style="margin:4px 0"><b>${esc(p.name)}</b><div class="bar" style="margin:3px 0">${p.variants.map(v=>`<button class="btn g s" data-xa="${esc(p.id+'|'+v.size)}" ${v.stock<=0?'style="opacity:.5"':''}>${esc(v.size)} · ${v.stock>0?'stock '+v.stock:'❌ khatam'}</button>`).join('')}</div></div>`).join('')}</div>
+    <div class="g2"><label>Discount (Rs.)<input id="xdis" type="number" inputmode="numeric" min="0" value="${E.dis||''}" placeholder="0"></label>${dcOk?`<label>Delivery charges (Rs.)<input id="xdc" type="number" inputmode="numeric" min="0" max="5000" value="${E.dc}" placeholder="0"></label>`:'<span></span>'}</div>
+    <div class="sec" style="margin:6px 0"><div class="st">➕ Extra charges (gift packing waghera)</div>${E.ex.map((x,i)=>`<div class="g2" style="align-items:end"><label>Kis cheez ka<input data-el="${i}" maxlength="40" value="${esc(x.l)}" placeholder="Gift packing"></label><label>Rs.<input data-ea="${i}" type="number" inputmode="numeric" min="0" value="${esc(x.a)}"></label><button class="btn g s" data-ed="${i}" style="margin-bottom:2px">✕ hatao</button></div>`).join('')}<button class="btn g s" id="xadd" ${E.ex.length>=5?'disabled':''}>+ Charge lagao</button></div>
+    <label>Previous balance / pichla baqaya (Rs.) <small class="mut">— total me nahi judta, sirf invoice par</small><input id="xpb" type="number" inputmode="numeric" min="0" value="${E.pb}"></label>
+    <label>Invoice note (customer ko English me dikhega)<input id="xcm" maxlength="200" value="${esc(E.cm)}"></label>
+    <label>Return/badlav ki wajah (optional)<input id="xrs" maxlength="200" value="${esc(E.rs)}" placeholder="jaise: khushbu pasand nahi aayi"></label>
+    <div id="xsum" style="margin:8px 0"></div>
+    <div class="bar" style="margin:0"><button class="btn" id="xgo">Save</button><button class="btn g" id="xno">Back</button></div>`;
+    sm();
+    const keep=()=>{$('#modal').onclick=null;$('#modal').oninput=null};
+    $('#modal').oninput=e=>{const t=e.target,d=t.dataset,v=t.value;
+      if(d.c)E.c[d.c]=v;else if(d.xu!==undefined)E.l[+d.xu].unit=v;else if(d.el!==undefined)E.ex[+d.el].l=v;else if(d.ea!==undefined)E.ex[+d.ea].a=v;
+      else if(t.id==='xdis')E.dis=v;else if(t.id==='xdc')E.dc=v;else if(t.id==='xpb')E.pb=v;else if(t.id==='xcm')E.cm=v;else if(t.id==='xrs')E.rs=v;
+      else if(t.id==='xq'){E.q=v;const pos=v.length;draw();const q=$('#xq');q.focus();q.setSelectionRange(pos,pos);return}
+      sm()};
+    $('#modal').onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+      if(d.xm!==undefined){const x=E.l[+d.xm];if(x.qty>0)x.qty--;draw()}
+      else if(d.xp!==undefined){E.l[+d.xp].qty++;draw()}
+      else if(d.xa!==undefined){const[pid,size]=d.xa.split('|'),ex=E.l.find(x=>x.pid===pid&&x.size===size),p=D.products.find(a=>a.id===pid),v=p.variants.find(a=>a.size===size);
+        if(ex){const mx=(ex.i===undefined?0:ex.old)+v.stock;if(ex.qty>=mx)return toast('Is size ka stock khatam hai',1);ex.qty++}
+        else{if(v.stock<=0)return toast('Is size ka stock khatam hai',1);const g=D.settings.globalDiscount.pct||0;E.l.push({pid,size,name:p.name,qty:1,unit:Math.round(v.price*(1-Math.max(v.discount||0,g)/100)),old:0})}
+        E.q='';draw()}
+      else if(d.ed!==undefined){E.ex.splice(+d.ed,1);draw()}
+      else if(t.id==='xadd'&&E.ex.length<5){E.ex.push({l:'',a:''});draw()}
+      else if(t.id==='xno'){keep();orderView(o)}
+      else if(t.id==='xgo')save(keep)};
+  };
+  const save=async(keep)=>{
+    if(!E.l.some(x=>x.qty>0))return toast('Kam az kam ek perfume rakho, ya "Poora order cancel" dabao',1);
+    const body={customer:E.c,lines:E.l.map(x=>x.i!==undefined?{i:x.i,qty:x.qty,unit:nn(x.unit)}:{pid:x.pid,size:x.size,qty:x.qty,unit:nn(x.unit)}).filter(x=>x.i!==undefined||x.qty>0),
+      discount:nn(E.dis),extra:E.ex.map(x=>({label:x.l,amount:x.a})),prevBal:nn(E.pb),comment:E.cm,reason:E.rs};
+    if(dcOk&&E.dc!=='')body.delivery=nn(E.dc);
+    try{const r=await api('admin/order/'+o.id+'/edit','POST',body);keep();toast('Invoice update ho gayi — total '+rs(r.total)+(r.refund?' · wapis karna: '+rs(r.refund):''));$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}};
+  draw();
 }
 function detForm(o){
   const ex=(o.extra||[]).map(x=>({l:x.label,a:x.amount}));
