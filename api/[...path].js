@@ -753,6 +753,82 @@ const handler = async (req, res) => {
         return send(200, { ok: true, total: o.total, cancelled: o.status === 'cancelled' });
       }
 
+      // ONE editor for everything on an invoice: customer, perfumes (qty/price/add/remove=return), discount, delivery, extra charges, previous balance, note
+      if (method === 'POST' && b === 'order' && c && parts[3] === 'edit') {
+        need('ord');
+        const body = await readBody(req);
+        const orders = await getOrders();
+        const o = orders.find((x) => x.id === c);
+        if (!o) return send(404, { error: 'Order nahi mila' });
+        if (o.status === 'cancelled') return send(400, { error: 'Cancelled order edit nahi ho sakta' });
+        const [settings, products] = await Promise.all([getSettings(), getProducts()]);
+        const oldTotal = o.total;
+        const inL = Array.isArray(body.lines) ? body.lines : [];
+        const price = (x) => Math.max(0, Math.min(10000000, Math.round(+x) || 0));
+        const newLines = [], gone = [], more = [], demand = {};
+        // existing lines (by index): new qty and price
+        o.lines.forEach((l, i) => {
+          const w = inL.find((x) => x && x.i === i);
+          const q = w ? Math.max(0, Math.min(500, Math.round(+w.qty) || 0)) : l.qty;
+          const unit = w && w.unit !== undefined && w.unit !== '' ? price(w.unit) : l.unit;
+          if (q < l.qty) { const dec = l.qty - q, fb = Math.min(l.back || 0, dec); gone.push({ ...l, qty: dec - fb, fromBack: fb, dec, total: l.unit * dec }); }
+          if (q > l.qty) { more.push({ pid: l.pid, name: l.name, size: l.size, qty: q - l.qty, total: unit * (q - l.qty) }); const k = l.pid + '|' + l.size; demand[k] = (demand[k] || 0) + (q - l.qty); }
+          if (q <= 0) return;
+          const nl = { ...l, qty: q, unit, total: unit * q };
+          if (q < l.qty) { const fb = Math.min(l.back || 0, l.qty - q); if ((l.back || 0) - fb > 0) nl.back = l.back - fb; else delete nl.back; }
+          newLines.push(nl);
+        });
+        // brand new perfumes
+        for (const x of inL.filter((x) => x && x.i === undefined && x.pid)) {
+          const qty = Math.max(1, Math.min(500, Math.round(+x.qty) || 1));
+          const bl = L.buildLines([{ pid: x.pid, size: x.size, qty: 1 }], products, settings, { onlyActive: false, backorder: true })[0];
+          bl.qty = qty; if (x.unit !== undefined && x.unit !== '') bl.unit = price(x.unit); bl.total = bl.unit * qty; delete bl.back;
+          const k = bl.pid + '|' + bl.size; demand[k] = (demand[k] || 0) + qty;
+          newLines.push(bl); more.push({ pid: bl.pid, name: bl.name, size: bl.size, qty, total: bl.total });
+        }
+        if (!newLines.length) return send(400, { error: 'Saare perfume hata diye — poora order cancel karne ke liye "Poora order cancel" dabayein' });
+        for (const k of Object.keys(demand)) {
+          const [pid, size] = k.split('|'), p = products.find((x) => x.id === pid), v = p && p.variants.find((x) => x.size === size);
+          if (!v || L.num(v.stock) < demand[k]) return send(400, { error: (p ? p.name + ' (' + size + ')' : 'Perfume') + ': sirf ' + Math.max(0, v ? L.num(v.stock) : 0) + ' stock bacha hai' });
+        }
+        // stock moves
+        const back = gone.filter((g) => g.qty > 0);
+        if (back.length) { L.applyStock(products, back, +1); }
+        for (const g of gone) if (g.fromBack) await needSync(g.pid, g.name, g.size, -g.fromBack);
+        if (more.length) L.applyStock(products, more, -1);
+        // customer + money fields
+        const cu = body.customer && typeof body.customer === 'object' ? body.customer : null;
+        if (cu) o.customer = { name: str(cu.name, 80) || (o.source === 'store' ? 'Walk-in' : o.customer.name), phone: str(cu.phone, 20), city: str(cu.city, 50), address: str(cu.address, 300), note: str(cu.note, 300) };
+        o.lines = newLines;
+        o.subtotal = newLines.reduce((a, l) => a + l.total, 0);
+        o.discount = body.discount === undefined ? Math.min(o.discount || 0, o.subtotal) : Math.max(0, Math.min(o.subtotal, price(body.discount)));
+        if (body.delivery !== undefined && body.delivery !== '' && (o.source !== 'store' || o.channel === 'call')) { o.delivery = Math.max(0, Math.min(5000, Math.round(+body.delivery) || 0)); if (o.dcSet === false) o.dcSet = true; }
+        const extra = (Array.isArray(body.extra) ? body.extra : []).slice(0, 5).map((x) => ({ label: str(x && x.label, 40) || 'Extra charge', amount: Math.max(0, Math.min(1000000, Math.round(+(x && x.amount)) || 0)) })).filter((x) => x.amount > 0);
+        const extraTotal = extra.reduce((a, x) => a + x.amount, 0);
+        if (extra.length) { o.extra = extra; o.extraTotal = extraTotal; } else { delete o.extra; delete o.extraTotal; }
+        const prevBal = Math.max(0, Math.min(10000000, Math.round(+body.prevBal) || 0)), comment = str(body.comment, 200), reason = str(body.reason, 200);
+        if (prevBal) o.prevBal = prevBal; else delete o.prevBal;
+        if (comment) o.comment = comment; else delete o.comment;
+        o.total = o.subtotal - o.discount + (o.delivery || 0) + extraTotal;
+        o.backorder = newLines.some((l) => l.back > 0);
+        if (back.length || gone.some((g) => g.fromBack)) o.returns = (o.returns || []).concat([{ at: new Date().toISOString(), reason, refund: Math.max(0, oldTotal - o.total), items: gone.map((g) => ({ name: g.name, size: g.size, qty: g.dec, amount: g.total })) }]);
+        if (more.length) o.adds = (o.adds || []).concat([{ at: new Date().toISOString(), by: au.name, amount: more.reduce((a, x) => a + x.total, 0), items: more.map((l) => ({ name: l.name, size: l.size, qty: l.qty, amount: l.total })) }]);
+        if (o.total > oldTotal && !o.udhaar && o.paid) {
+          o.udhaar = true; o.paid = false; o.udhaarAt = new Date().toISOString();
+          o.payments = [{ id: 'py_' + crypto.randomBytes(4).toString('hex'), at: o.createdAt, amount: oldTotal, method: PMETH.includes(o.payment) ? o.payment : 'Cash', note: 'Pehli payment', by: o.by || au.name }];
+        } else if (o.udhaar) o.paid = payRep(o) >= o.total;
+        const bits = [];
+        if (gone.length) bits.push('Return/kam: ' + gone.map((g) => g.name + ' ' + g.size + ' x' + g.dec).join(', '));
+        if (more.length) bits.push('Add/zyada: ' + more.map((l) => l.name + ' ' + l.size + ' x' + l.qty).join(', '));
+        if (o.total !== oldTotal) bits.push('total Rs. ' + oldTotal + ' → Rs. ' + o.total);
+        ah(o, 'Invoice edit' + (bits.length ? ': ' + bits.join(' · ') : ' (details)'));
+        await db.set('products', products);
+        if (back.length) await slog(products, back.map((l) => ({ pid: l.pid, size: l.size, qty: l.qty })), +1, 'Return ' + o.id, au.name);
+        if (more.length) await slog(products, more, -1, 'Invoice me add ' + o.id, au.name);
+        await db.set('orders', orders);
+        return send(200, { ok: true, total: o.total, refund: Math.max(0, oldTotal - o.total) });
+      }
+
       // edit invoice extras: extra charges, previous balance (info only) and note
       if (method === 'POST' && b === 'order' && c && parts[3] === 'details') {
         need('ord');
