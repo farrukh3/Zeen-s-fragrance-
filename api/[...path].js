@@ -92,6 +92,14 @@ function visitSource(ref, qs) {
 const getDeals = async () => (await db.get('deals')) || [];
 const dealLive = (d, now = Date.now()) => d.active !== false && now >= Date.parse(d.start) && now <= Date.parse(d.end);
 // cart/bill items that are deals are expanded into normal product lines (flat) ...
+// "special order" lines: perfume we do not stock, bought for the customer. No stock effect; cost is optional (for profit).
+function cleanCustom(items) {
+  return (Array.isArray(items) ? items : []).filter((x) => x && x.custom).slice(0, 10).map((x) => {
+    const qty = L.clamp(Math.round(L.num(x.qty, 1)), 1, 50), unit = L.clamp(Math.round(L.num(x.unit !== undefined ? x.unit : x.price, 0)), 0, 10000000);
+    return { pid: 'custom', custom: true, name: str(x.name, 80) || 'Special order perfume', size: str(x.size, 30), qty, orig: unit, unit, total: unit * qty, cost: L.clamp(Math.round(L.num(x.cost, 0)), 0, 10000000) };
+  });
+}
+
 function expandDeals(items, deals) {
   const flat = [], groups = [];
   for (const it of Array.isArray(items) ? items : []) {
@@ -768,6 +776,14 @@ const handler = async (req, res) => {
         const newLines = [], gone = [], more = [], demand = {};
         // existing lines (by index): new qty and price
         o.lines.forEach((l, i) => {
+          if (l.custom) { // special-order line: price/qty/name editable, never touches stock
+            const w = inL.find((x) => x && x.i === i), q = w ? Math.max(0, Math.min(500, Math.round(+w.qty) || 0)) : l.qty;
+            const unit = w && w.unit !== undefined && w.unit !== '' ? price(w.unit) : l.unit;
+            if (q < l.qty) gone.push({ ...l, qty: 0, dec: l.qty - q, total: l.unit * (l.qty - q) });
+            if (q > l.qty) more.push({ pid: 'custom', name: l.name, size: l.size, qty: q - l.qty, total: unit * (q - l.qty) });
+            if (q > 0) newLines.push({ ...l, qty: q, unit, total: unit * q });
+            return;
+          }
           const w = inL.find((x) => x && x.i === i);
           const q = w ? Math.max(0, Math.min(500, Math.round(+w.qty) || 0)) : l.qty;
           const unit = w && w.unit !== undefined && w.unit !== '' ? price(w.unit) : l.unit;
@@ -779,7 +795,8 @@ const handler = async (req, res) => {
           newLines.push(nl);
         });
         // brand new perfumes
-        for (const x of inL.filter((x) => x && x.i === undefined && x.pid)) {
+        for (const cl of cleanCustom(inL.filter((x) => x && x.i === undefined))) { newLines.push(cl); more.push({ pid: 'custom', name: cl.name, size: cl.size, qty: cl.qty, total: cl.total }); }
+        for (const x of inL.filter((x) => x && x.i === undefined && x.pid && !x.custom)) {
           const qty = Math.max(1, Math.min(500, Math.round(+x.qty) || 1));
           const bl = L.buildLines([{ pid: x.pid, size: x.size, qty: 1 }], products, settings, { onlyActive: false, backorder: true })[0];
           bl.qty = qty; if (x.unit !== undefined && x.unit !== '') bl.unit = price(x.unit); bl.total = bl.unit * qty; delete bl.back;
@@ -811,7 +828,7 @@ const handler = async (req, res) => {
         if (comment) o.comment = comment; else delete o.comment;
         o.total = o.subtotal - o.discount + (o.delivery || 0) + extraTotal;
         o.backorder = newLines.some((l) => l.back > 0);
-        if (back.length || gone.some((g) => g.fromBack)) o.returns = (o.returns || []).concat([{ at: new Date().toISOString(), reason, refund: Math.max(0, oldTotal - o.total), items: gone.map((g) => ({ name: g.name, size: g.size, qty: g.dec, amount: g.total })) }]);
+        if (gone.length) o.returns = (o.returns || []).concat([{ at: new Date().toISOString(), reason, refund: Math.max(0, oldTotal - o.total), items: gone.map((g) => ({ name: g.name, size: g.size, qty: g.dec, amount: g.total })) }]);
         if (more.length) o.adds = (o.adds || []).concat([{ at: new Date().toISOString(), by: au.name, amount: more.reduce((a, x) => a + x.total, 0), items: more.map((l) => ({ name: l.name, size: l.size, qty: l.qty, amount: l.total })) }]);
         if (o.total > oldTotal && !o.udhaar && o.paid) {
           o.udhaar = true; o.paid = false; o.udhaarAt = new Date().toISOString();
@@ -959,10 +976,16 @@ const handler = async (req, res) => {
         need('sell');
         const body = await readBody(req);
         const [settings, products] = await Promise.all([getSettings(), getProducts()]);
-        const ex = expandDeals(body.items, await getDeals());
-        if (ex.err) return send(400, { error: ex.err });
-        const lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true });
-        priceDeals(lines, ex.groups);
+        const customLines = cleanCustom(body.items);
+        const stockItems = (Array.isArray(body.items) ? body.items : []).filter((x) => x && !x.custom);
+        let lines = [];
+        if (stockItems.length || !customLines.length) {
+          const ex = expandDeals(stockItems, await getDeals());
+          if (ex.err) return send(400, { error: ex.err });
+          lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true });
+          priceDeals(lines, ex.groups);
+        }
+        lines = lines.concat(customLines);
         const hasBack = lines.some((l) => l.back > 0);
         if (hasBack) {
           const nm0 = str(body.customerName, 80), ph0 = str(body.customerPhone, 20);
