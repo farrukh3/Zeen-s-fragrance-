@@ -750,12 +750,12 @@ function showProof(o){
 function editForm(o){
   const on=o.source!=='store',dcOk=on||o.channel==='call';
   const E={c:{name:o.customer.name||'',phone:o.customer.phone||'',city:o.customer.city||'',address:o.customer.address||'',note:o.customer.note||''},
-    l:o.lines.map((l,i)=>({i,pid:l.pid,size:l.size,name:l.name,qty:l.qty,unit:l.unit,old:l.qty})),
+    l:o.lines.map((l,i)=>({i,pid:l.pid,size:l.size,name:l.name,qty:l.qty,unit:l.unit,old:l.qty,custom:l.custom})),
     dis:o.discount||0,dc:o.dcSet===false?'':(o.delivery||0),ex:(o.extra||[]).map(x=>({l:x.label,a:x.amount})),pb:o.prevBal||'',cm:o.comment||'',rs:'',q:''};
   const vOf=(x)=>{const p=D.products.find(a=>a.id===x.pid);return p&&p.variants.find(v=>v.size===x.size)};
   const nn=v=>Math.max(0,Math.round(+v)||0);
   const calc=()=>{const sub=E.l.reduce((a,x)=>a+nn(x.unit)*x.qty,0),dis=Math.min(sub,nn(E.dis)),ex=E.ex.reduce((a,x)=>a+nn(x.a),0),dc=dcOk?nn(E.dc):(o.delivery||0);return{sub,dis,ex,dc,total:sub-dis+dc+ex}};
-  const sm=()=>{const c=calc(),d=c.total-o.total;$('#xsum').innerHTML=`Subtotal ${rs(c.sub)}${c.dis?' − discount '+rs(c.dis):''}${c.ex?' + charges '+rs(c.ex):''}${dcOk&&c.dc?' + delivery '+rs(c.dc):''}<br>Naya total: <b>${rs(c.total)}</b> <span class="mut">(pehle ${rs(o.total)}${d?' · '+(d>0?'+':'−')+rs(Math.abs(d)):''})</span>${d<0?'<br><span class="low">Customer ko wapis karne ki raqam: '+rs(-d)+'</span>':''}`;
+  const sm=()=>{const xs=$('#xsum');if(!xs)return;const c=calc(),d=c.total-o.total;xs.innerHTML=`Subtotal ${rs(c.sub)}${c.dis?' − discount '+rs(c.dis):''}${c.ex?' + charges '+rs(c.ex):''}${dcOk&&c.dc?' + delivery '+rs(c.dc):''}<br>Naya total: <b>${rs(c.total)}</b> <span class="mut">(pehle ${rs(o.total)}${d?' · '+(d>0?'+':'−')+rs(Math.abs(d)):''})</span>${d<0?'<br><span class="low">Customer ko wapis karne ki raqam: '+rs(-d)+'</span>':''}`;
     E.l.forEach((x,k)=>{const e=$('#xt'+k);if(e)e.textContent=x.qty?rs(nn(x.unit)*x.qty):'hata diya'})};
   const draw=()=>{
     const q=E.q.toLowerCase(),res=q?D.products.filter(p=>p.name.toLowerCase().includes(q)).slice(0,12):[];
@@ -764,7 +764,8 @@ function editForm(o){
      <div class="g2"><label>Naam<input data-c="name" maxlength="80" value="${esc(E.c.name)}"></label><label>Phone<input data-c="phone" maxlength="20" inputmode="tel" value="${esc(E.c.phone)}"></label></div>
      <div class="g2"><label>City<input data-c="city" maxlength="50" value="${esc(E.c.city)}"></label><label>Address<input data-c="address" maxlength="300" value="${esc(E.c.address)}"></label></div>
      <label>Customer note<input data-c="note" maxlength="300" value="${esc(E.c.note)}"></label></div>
-    <div class="sec" style="margin:6px 0"><div class="st">Perfumes</div>${E.l.map((x,k)=>{const v=vOf(x),mx=x.i===undefined?(v?v.stock:0):x.old+(v?v.stock:0);return `<div class="row" style="align-items:center;gap:6px;${x.qty?'':'opacity:.55'}"><span style="flex:1;min-width:0">${esc(x.name)} <small class="mut">${esc(x.size)}</small><br><small>Rs. <input data-xu="${k}" type="number" inputmode="numeric" min="0" value="${esc(x.unit)}" style="width:92px;display:inline-block;padding:4px 8px"> × <b>${x.qty}</b> = <b id="xt${k}"></b></small>${x.qty>x.old&&x.i!==undefined?' <small class="grn2">+'+(x.qty-x.old)+' add</small>':''}${x.qty<x.old?' <small class="low">−'+(x.old-x.qty)+' return</small>':''}</span><span style="white-space:nowrap"><button class="btn g s" data-xm="${k}">−</button> <button class="btn g s" data-xp="${k}" ${x.qty>=mx?'disabled':''}>+</button></span></div>`}).join('')}
+    <div class="sec" style="margin:6px 0"><div class="st">Perfumes</div>${E.l.map((x,k)=>{const v=vOf(x),mx=x.custom?999:(x.i===undefined?(v?v.stock:0):x.old+(v?v.stock:0));return `<div class="row" style="align-items:center;gap:6px;${x.qty?'':'opacity:.55'}"><span style="flex:1;min-width:0">${x.custom?'⭐ ':''}${esc(x.name)} <small class="mut">${esc(x.size)}</small><br><small>Rs. <input data-xu="${k}" type="number" inputmode="numeric" min="0" value="${esc(x.unit)}" style="width:92px;display:inline-block;padding:4px 8px"> × <b>${x.qty}</b> = <b id="xt${k}"></b></small>${x.qty>x.old&&x.i!==undefined?' <small class="grn2">+'+(x.qty-x.old)+' add</small>':''}${x.qty<x.old?' <small class="low">−'+(x.old-x.qty)+' return</small>':''}</span><span style="white-space:nowrap"><button class="btn g s" data-xm="${k}">−</button> <button class="btn g s" data-xp="${k}" ${x.qty>=mx?'disabled':''}>+</button></span></div>`}).join('')}
+     <button class="btn g s" id="xsp" style="margin-top:8px">⭐ Special order perfume (stock me nahi)</button>
      <input id="xq" placeholder="➕ Naya perfume dhoondo..." value="${esc(E.q)}" style="margin-top:8px">
      ${res.map(p=>`<div style="margin:4px 0"><b>${esc(p.name)}</b><div class="bar" style="margin:3px 0">${p.variants.map(v=>`<button class="btn g s" data-xa="${esc(p.id+'|'+v.size)}" ${v.stock<=0?'style="opacity:.5"':''}>${esc(v.size)} · ${v.stock>0?'stock '+v.stock:'❌ khatam'}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="g2"><label>Discount (Rs.)<input id="xdis" type="number" inputmode="numeric" min="0" value="${E.dis||''}" placeholder="0"></label>${dcOk?`<label>Delivery charges (Rs.)<input id="xdc" type="number" inputmode="numeric" min="0" max="5000" value="${E.dc}" placeholder="0"></label>`:'<span></span>'}</div>
@@ -790,12 +791,13 @@ function editForm(o){
         E.q='';draw()}
       else if(d.ed!==undefined){E.ex.splice(+d.ed,1);draw()}
       else if(t.id==='xadd'&&E.ex.length<5){E.ex.push({l:'',a:''});draw()}
+      else if(t.id==='xsp'){specForm(sp=>{E.l.push({custom:true,name:sp.name,size:sp.size,qty:sp.qty,unit:sp.unit,cost:sp.cost,old:0,pid:'custom'});$('#ov').classList.add('on');draw()},draw)}
       else if(t.id==='xno'){keep();orderView(o)}
       else if(t.id==='xgo')save(keep)};
   };
   const save=async(keep)=>{
     if(!E.l.some(x=>x.qty>0))return toast('Kam az kam ek perfume rakho, ya "Poora order cancel" dabao',1);
-    const body={customer:E.c,lines:E.l.map(x=>x.i!==undefined?{i:x.i,qty:x.qty,unit:nn(x.unit)}:{pid:x.pid,size:x.size,qty:x.qty,unit:nn(x.unit)}).filter(x=>x.i!==undefined||x.qty>0),
+    const body={customer:E.c,lines:E.l.map(x=>x.i!==undefined?{i:x.i,qty:x.qty,unit:nn(x.unit)}:x.custom?{custom:true,name:x.name,size:x.size,qty:x.qty,unit:nn(x.unit),cost:x.cost}:{pid:x.pid,size:x.size,qty:x.qty,unit:nn(x.unit)}).filter(x=>x.i!==undefined||x.qty>0),
       discount:nn(E.dis),extra:E.ex.map(x=>({label:x.l,amount:x.a})),prevBal:nn(E.pb),comment:E.cm,reason:E.rs};
     if(dcOk&&E.dc!=='')body.delivery=nn(E.dc);
     try{const r=await api('admin/order/'+o.id+'/edit','POST',body);keep();toast('Invoice update ho gayi — total '+rs(r.total)+(r.refund?' · wapis karna: '+rs(r.refund):''));$('#ov').classList.remove('on');await load()}catch(x){toast(x.message,1)}};
@@ -1201,10 +1203,11 @@ function baq(){
 
 // ---------- in-store sell ----------
 function sell(){
-  M(`<h2>Sell (In-Store)</h2><div class="pos"><div>${dealStrip()}<div class="bar"><input id="sq" placeholder="Search perfume..." style="width:100%"></div><div class="pp" id="pp"></div></div>
+  M(`<h2>Sell (In-Store)</h2><div class="pos"><div>${dealStrip()}<button class="btn g s" id="spb" style="width:100%;margin-bottom:8px">⭐ Special order — jo perfume stock me nahi (customer ke liye mangwana)</button><div class="bar"><input id="sq" placeholder="Search perfume..." style="width:100%"></div><div class="pp" id="pp"></div></div>
   <div class="panel" style="align-self:start"><h2 style="font-size:20px">Bill</h2><div id="bl"></div></div></div>`);
   const fill=()=>{const q=$('#sq').value.toLowerCase();$('#pp').innerHTML=D.products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`<div class="it ${p.variants.some(v=>v.stock>0)?'pin':'pout'}"><b>${esc(p.name)}</b>${p.variants.map(v=>`<button ${v.stock<=0?'class="oos"':''} data-a="${p.id}|${esc(v.size)}">${esc(v.size)} · ${rs(v.price-Math.round(v.price*Math.max(v.discount,D.settings.globalDiscount.pct)/100))}<br><small class="mut">${v.stock>0?'stock '+v.stock:'stock 0 · order le sakte hain'}</small></button>`).join('')}</div>`).join('')};
   fill();$('#sq').oninput=fill;
+  $('#spb').onclick=()=>specForm(sp=>{bill.push(sp);drawBill()});
   const ds=$('#dls');if(ds)ds.onclick=e=>{const b=e.target.closest('[data-dl]');if(b)dealAdd(b.dataset.dl)};
   $('#pp').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const[pid,size]=b.dataset.a.split('|');
     const p=D.products.find(x=>x.id===pid),v=p.variants.find(x=>x.size===size);const l=bill.find(x=>x.pid===pid&&x.size===size);
@@ -1214,6 +1217,19 @@ function sell(){
 // ---------- deals inside Sell (walk-in / call customers get the deal price too) ----------
 const dLiveA=d=>d.active!==false&&Date.now()>=Date.parse(d.start)&&Date.now()<=Date.parse(d.end);
 const liveDeals=()=>(D.deals||[]).filter(dLiveA);
+// special order: perfume we do not stock (bought for one customer). No stock effect.
+function specForm(done,cancel){
+  $('#modal').innerHTML=`<h2>⭐ Special order perfume</h2><p class="mut">Jo perfume apne stock me nahi hai aur customer ke liye bahar se kharid kar dena hai. Stock par koi asar nahi parta. Invoice par naam aur price aayegi.</p>
+  <label>Perfume ka naam<input id="spn" maxlength="80" placeholder="Jaise: Creed Aventus"></label>
+  <div class="g2"><label>Size<input id="sps" maxlength="30" placeholder="50ml"></label><label>Quantity<input id="spq" type="number" inputmode="numeric" min="1" max="50" value="1"></label></div>
+  <div class="g2"><label>Customer ko bechne ka price (Rs.)<input id="spp" type="number" inputmode="numeric" min="0"></label><label>Humne kitne me kharida (Rs.) <small class="mut">optional, sirf profit ke liye</small><input id="spc" type="number" inputmode="numeric" min="0"></label></div>
+  <div class="bar" style="margin:0"><button class="btn" id="spg">Bill me daalo</button><button class="btn g" id="spx">Cancel</button></div>`;
+  $('#ov').classList.add('on');
+  $('#spx').onclick=()=>cancel?cancel():$('#ov').classList.remove('on');
+  $('#spg').onclick=()=>{const name=$('#spn').value.trim(),unit=Math.round(+$('#spp').value);if(!name)return toast('Perfume ka naam likho',1);if(!(unit>=0)||$('#spp').value==='')return toast('Bechne ka price likho',1);
+    const sp={custom:true,name,size:$('#sps').value.trim(),qty:Math.max(1,Math.min(50,Math.round(+$('#spq').value)||1)),unit,cost:Math.max(0,Math.round(+$('#spc').value)||0)};
+    $('#ov').classList.remove('on');done(sp)};
+}
 function dealStrip(){const ds=liveDeals();if(!ds.length)return'';
   return `<div class="sec dsl-box"><div class="st">🔥 Chal rahi deals (deal price par bechne ke liye tap karo)</div><div class="dsl" id="dls">${ds.map(d=>`<button class="dd" data-dl="${d.id}"><b>${esc(d.title)}</b><span class="dp">${rs(d.price)}</span><small>${d.type==='pick'?'Koi bhi '+d.pickN+' chuno':'Fixed set'}</small></button>`).join('')}</div></div>`}
 function dealItems(d,b){
@@ -1241,6 +1257,7 @@ function drawBill(){
   const g=D.settings.globalDiscount.pct;
   bill=bill.filter(b=>!b.deal||(D.deals||[]).some(x=>x.id===b.deal));
   const L=bill.map(b=>{
+    if(b.custom)return{...b,p:{name:'⭐ '+b.name},v:{stock:1e9},unit:Math.max(0,Math.round(+b.unit)||0)};
     if(b.deal){const d=D.deals.find(x=>x.id===b.deal),its=dealItems(d,b);return{...b,isDeal:true,d,its,unit:d.price,short:its.some(i=>i.v.stock<i.qty*b.qty)}}
     const p=D.products.find(x=>x.id===b.pid),v=p.variants.find(x=>x.size===b.size);const pct=Math.max(v.discount,g);const unit=Math.round(v.price*(1-pct/100));return{...b,p,v,unit}});
   const sub=L.reduce((s,l)=>s+l.unit*l.qty,0);
