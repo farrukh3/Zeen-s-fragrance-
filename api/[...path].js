@@ -100,6 +100,17 @@ function cleanCustom(items) {
   });
 }
 
+// "auto" pick deals: the list of perfumes is every active perfume whose size and list price match (new perfumes join by themselves)
+function withPools(deals, products) {
+  return deals.map((d) => {
+    if (!d.auto) return d;
+    const k = L.sizeKey;
+    const pool = [];
+    for (const p of products) if (p.active !== false) for (const v of p.variants) if (k(v.size) === d.auto.size && Math.round(L.num(v.price)) === d.auto.price) pool.push({ pid: p.id, size: v.size });
+    return { ...d, pool };
+  });
+}
+
 function expandDeals(items, deals) {
   const flat = [], groups = [];
   for (const it of Array.isArray(items) ? items : []) {
@@ -213,7 +224,7 @@ const handler = async (req, res) => {
     if (method === 'GET' && a === 'shop') {
       const [settings, products, reviews, deals] = await Promise.all([getSettings(), getProducts(), getReviews(), getDeals()]);
       const nowMs = Date.now();
-      const liveDeals = deals.filter((d) => dealLive(d, nowMs)).map(({ id, title, subtitle, items, price, start, end, image, type, pool, pickN }) => ({ id, title, subtitle, items, price, start, end, image: image || '', type: type === 'pick' ? 'pick' : 'bundle', pool: type === 'pick' ? pool : undefined, pickN: type === 'pick' ? pickN : undefined }));
+      const liveDeals = withPools(deals, products).filter((d) => dealLive(d, nowMs)).map(({ id, title, subtitle, items, price, start, end, image, type, pool, pickN }) => ({ id, title, subtitle, items, price, start, end, image: image || '', type: type === 'pick' ? 'pick' : 'bundle', pool: type === 'pick' ? pool : undefined, pickN: type === 'pick' ? pickN : undefined }));
       const rv = reviews.filter((r) => r.status === 'approved').sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || '')).slice(0, 40)
         .map(({ id, name, rating, text, source, createdAt }) => ({ id, name, rating, text, source, createdAt }));
       return send(200, { settings, products: products.filter((p) => p.active).map((p) => L.publicProduct(p, settings)), reviews: rv, deals: liveDeals, now: nowMs });
@@ -270,7 +281,7 @@ const handler = async (req, res) => {
           return send(400, { error: 'Yeh Transaction ID pehle kisi order mein use ho chuki hai. Sahi ID likhein.' });
       }
       // deal bundles in the cart are expanded into normal product lines, priced so that the bundle adds up to the deal price
-      const ex = expandDeals(body.items, await getDeals());
+      const ex = expandDeals(body.items, withPools(await getDeals(), await getProducts()));
       if (ex.err) return send(400, { error: ex.err });
       const { flat, groups } = ex;
       const lines = L.buildLines(flat, products, settings, { onlyActive: true });
@@ -558,7 +569,7 @@ const handler = async (req, res) => {
         let needs = au.perms.has('prod') ? ((await db.get('needs')) || []) : [];
         if (!au.perms.has('acc')) needs = needs.map(({ billTotal, ...n }) => ({ ...n, lines: n.lines.map(({ unitCost, ...l }) => l) }));
         return send(200, {
-          stocklog, needs, settings, products, orders, coupons, deals: au.perms.has('off') || au.perms.has('sell') ? deals : [], expenses: seeCost ? expenses0 : [], requests, reviews: au.perms.has('rev') ? reviews : [],
+          stocklog, needs, settings, products, orders, coupons, deals: au.perms.has('off') || au.perms.has('sell') ? withPools(deals, products) : [], expenses: seeCost ? expenses0 : [], requests, reviews: au.perms.has('rev') ? reviews : [],
           staff: au.owner ? staff.map(({ salt, hash, ...x }) => x) : [],
           me: { owner: au.owner, name: au.name, perms: [...au.perms] },
         });
@@ -980,7 +991,7 @@ const handler = async (req, res) => {
         const stockItems = (Array.isArray(body.items) ? body.items : []).filter((x) => x && !x.custom);
         let lines = [];
         if (stockItems.length || !customLines.length) {
-          const ex = expandDeals(stockItems, await getDeals());
+          const ex = expandDeals(stockItems, withPools(await getDeals(), products));
           if (ex.err) return send(400, { error: ex.err });
           lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true });
           priceDeals(lines, ex.groups);
@@ -1152,8 +1163,14 @@ const handler = async (req, res) => {
         const body = await readBody(req);
         const products = await getProducts();
         const isPick = body.type === 'pick';
-        let items = [], pool = [], pickN = 1;
-        if (isPick) {
+        let items = [], pool = [], pickN = 1, auto = null;
+        const au0 = body.auto && typeof body.auto === 'object' ? body.auto : null;
+        if (isPick && au0 && L.sizeKey(au0.size) && Math.round(+au0.price) > 0) {
+          auto = { size: L.sizeKey(au0.size), price: Math.round(+au0.price) };
+          pickN = L.clamp(Math.round(+body.pickN) || 1, 1, 3);
+          const cnt = withPools([{ auto }], products)[0].pool.length;
+          if (cnt < pickN) return send(400, { error: 'Is size aur price ke sirf ' + cnt + ' perfume mile — kam az kam ' + pickN + ' chahiye' });
+        } else if (isPick) {
           // "any N perfume from this list for one price"
           const seen = new Set();
           pool = (Array.isArray(body.pool) ? body.pool : []).slice(0, 150).map((it) => {
@@ -1184,7 +1201,7 @@ const handler = async (req, res) => {
         const i = list.findIndex((x) => x.id === str(body.id, 40));
         const image = /^[a-f0-9]{16}$/.test(String(body.image || '')) ? String(body.image) : '';
         if (i >= 0 && list[i].image && list[i].image !== image) await db.del('img:' + list[i].image);
-        const rec = { type: isPick ? 'pick' : 'bundle', pool, pickN, image, id: i >= 0 ? list[i].id : 'd_' + crypto.randomBytes(5).toString('hex'), title, subtitle: str(body.subtitle, 100), items, price, start: new Date(st).toISOString(), end: new Date(en).toISOString(), active: body.active !== false, createdAt: i >= 0 ? list[i].createdAt : new Date().toISOString() };
+        const rec = { type: isPick ? 'pick' : 'bundle', pool, pickN, auto, image, id: i >= 0 ? list[i].id : 'd_' + crypto.randomBytes(5).toString('hex'), title, subtitle: str(body.subtitle, 100), items, price, start: new Date(st).toISOString(), end: new Date(en).toISOString(), active: body.active !== false, createdAt: i >= 0 ? list[i].createdAt : new Date().toISOString() };
         if (i >= 0) list[i] = rec; else list.unshift(rec);
         await db.set('deals', list.slice(0, 30));
         return send(200, { ok: true, id: rec.id });
