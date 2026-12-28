@@ -60,7 +60,7 @@ async function getSettings() {
   const s = (await db.get('settings')) || {};
   return {
     ...L.DEFAULT_SETTINGS, ...s,
-    globalDiscount: { ...L.DEFAULT_SETTINGS.globalDiscount, ...(s.globalDiscount || {}) },
+    globalDiscount: { ...L.DEFAULT_SETTINGS.globalDiscount, ...(s.globalDiscount || {}), sizes: { ...((s.globalDiscount || {}).sizes || {}) } },
     theme: { ...L.DEFAULT_SETTINGS.theme, ...(s.theme || {}) },
     payments: Object.fromEntries(Object.keys(L.DEFAULT_SETTINGS.payments).map((k) => [k, { ...L.DEFAULT_SETTINGS.payments[k], ...((s.payments || {})[k] || {}) }])),
   };
@@ -1063,7 +1063,10 @@ const handler = async (req, res) => {
           phone: str(body.phone, 30), address: str(body.address, 200), instagram: str(body.instagram, 150),
           deliveryCharge: Math.max(0, Math.round(L.num(body.deliveryCharge))),
           freeDeliveryAbove: Math.max(0, Math.round(L.num(body.freeDeliveryAbove))),
-          globalDiscount: { pct: L.clamp(Math.round(L.num(g.pct)), 0, 90), label: str(g.label, 60) },
+          globalDiscount: body.globalDiscount === undefined ? cur.globalDiscount : {
+            pct: L.clamp(Math.round(L.num(g.pct)), 0, 90), label: str(g.label, 60),
+            sizes: Object.fromEntries(Object.entries(g.sizes && typeof g.sizes === 'object' ? g.sizes : (cur.globalDiscount && cur.globalDiscount.sizes) || {}).slice(0, 12).map(([k, v]) => [String(k).toLowerCase().replace(/\s+/g, '').slice(0, 20), L.clamp(Math.round(L.num(v)), 0, 90)]).filter(([k, v]) => k && v > 0)),
+          },
         };
         // design: theme colors, logo and hero image (kept as-is when not sent)
         const hex = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : d);
