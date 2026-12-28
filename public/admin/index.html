@@ -787,7 +787,7 @@ function editForm(o){
       else if(d.xp!==undefined){E.l[+d.xp].qty++;draw()}
       else if(d.xa!==undefined){const[pid,size]=d.xa.split('|'),ex=E.l.find(x=>x.pid===pid&&x.size===size),p=D.products.find(a=>a.id===pid),v=p.variants.find(a=>a.size===size);
         if(ex){const mx=(ex.i===undefined?0:ex.old)+v.stock;if(ex.qty>=mx)return toast('Is size ka stock khatam hai',1);ex.qty++}
-        else{if(v.stock<=0)return toast('Is size ka stock khatam hai',1);const g=D.settings.globalDiscount.pct||0;E.l.push({pid,size,name:p.name,qty:1,unit:Math.round(v.price*(1-Math.max(v.discount||0,g)/100)),old:0})}
+        else{if(v.stock<=0)return toast('Is size ka stock khatam hai',1);E.l.push({pid,size,name:p.name,qty:1,unit:dFin(p,v),old:0})}
         E.q='';draw()}
       else if(d.ed!==undefined){E.ex.splice(+d.ed,1);draw()}
       else if(t.id==='xadd'&&E.ex.length<5){E.ex.push({l:'',a:''});draw()}
@@ -824,7 +824,7 @@ function addForm(o){
   <input id="aq" placeholder="Search perfume..."><div id="al" style="max-height:34vh;overflow:auto;margin:8px 0"></div><div id="as" class="sec" style="margin:6px 0"></div>
   <div class="bar" style="margin:0"><button class="btn" id="ago">Invoice me add karo</button><button class="btn g" id="ano">Back</button></div>`;
   const key=(p,v)=>p.id+'|'+v.size,find=k=>{const[id,sz]=k.split('|'),p=D.products.find(x=>x.id===id);return p?{p,v:p.variants.find(x=>x.size===sz)}:null};
-  const unit=(v)=>{const g=D.settings.globalDiscount.pct||0;return Math.round(v.price*(1-Math.max(v.discount||0,g)/100))};
+  const unit=(v)=>dFin(null,v);
   const sum=()=>{const ks=Object.keys(sel);let t=0;$('#as').innerHTML=ks.length?ks.map(k=>{const x=find(k);t+=unit(x.v)*sel[k];return `<div class="row" style="align-items:center"><span>${esc(x.p.name)} ${esc(x.v.size)}<br><small>${rs(unit(x.v))}${sel[k]>x.v.stock?' · <span class="low">stock me sirf '+x.v.stock+'</span>':''}</small></span><span><button class="btn g s" data-am="${esc(k)}">−</button> ${sel[k]} <button class="btn g s" data-ap="${esc(k)}">+</button></span></div>`}).join('')+`<div class="row t"><span>Add hone wali raqam</span><span>${rs(t)}</span></div><div class="row"><span>Naya total</span><span>${rs(o.total+t)}</span></div>`:'<span class="mut">Neeche se perfume ka size tap karo.</span>'};
   const fl=()=>{const q=$('#aq').value.toLowerCase();$('#al').innerHTML=D.products.filter(p=>p.name.toLowerCase().includes(q)).slice(0,40).map(p=>`<div style="margin:4px 0"><b>${esc(p.name)}</b><div class="bar" style="margin:3px 0">${p.variants.map(v=>`<button class="btn g s" data-ak="${esc(key(p,v))}" ${v.stock<=0?'style="opacity:.5"':''}>${esc(v.size)} · ${rs(unit(v))} · ${v.stock>0?'stock '+v.stock:'❌ khatam'}</button>`).join('')}</div></div>`).join('')||'<span class="mut">Koi perfume nahi mila.</span>'};
   fl();sum();$('#aq').oninput=fl;
@@ -1058,7 +1058,9 @@ function needRecv(n){
 
 
 // ---------- deals (time-limited bundle offers) ----------
-const dFin=(p,v)=>Math.round(v.price*(1-Math.max(+v.discount||0,D.settings.globalDiscount.pct||0)/100));
+const szK=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
+const dPct=v=>Math.min(95,Math.max(+v.discount||0,D.settings.globalDiscount.pct||0,+((D.settings.globalDiscount.sizes||{})[szK(v.size)])||0));
+const dFin=(p,v)=>Math.round(v.price*(1-dPct(v)/100));
 const dLoc=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
 const dLeft=ms=>{const h=Math.floor(ms/36e5),m=Math.floor(ms/6e4)%60;return h>=48?Math.floor(h/24)+' din '+(h%24)+' ghante':h+' ghante '+m+' min'};
 function deal(){
@@ -1259,7 +1261,7 @@ function drawBill(){
   const L=bill.map(b=>{
     if(b.custom)return{...b,p:{name:'⭐ '+b.name},v:{stock:1e9},unit:Math.max(0,Math.round(+b.unit)||0)};
     if(b.deal){const d=D.deals.find(x=>x.id===b.deal),its=dealItems(d,b);return{...b,isDeal:true,d,its,unit:d.price,short:its.some(i=>i.v.stock<i.qty*b.qty)}}
-    const p=D.products.find(x=>x.id===b.pid),v=p.variants.find(x=>x.size===b.size);const pct=Math.max(v.discount,g);const unit=Math.round(v.price*(1-pct/100));return{...b,p,v,unit}});
+    const p=D.products.find(x=>x.id===b.pid),v=p.variants.find(x=>x.size===b.size);const unit=dFin(p,v);return{...b,p,v,unit}});
   const sub=L.reduce((s,l)=>s+l.unit*l.qty,0);
   const anyBack=L.some(l=>l.isDeal?l.short:l.qty>l.v.stock);
   const dcv=()=>CF.call?Math.max(0,Math.min(5000,Math.round(+CF.dc)||0)):0;
@@ -1323,15 +1325,21 @@ function drawBill(){
 }
 
 // ---------- offers ----------
+const sizeList=()=>{const seen={},out=[];D.products.forEach(p=>p.variants.forEach(v=>{const k=szK(v.size);if(k&&!/tester|sample/.test(k)&&!seen[k]){seen[k]=1;out.push(v.size)}}));Object.keys((D.settings.globalDiscount.sizes||{})).forEach(k=>{if(!seen[k]){seen[k]=1;out.push(k)}});return out.sort((a,b)=>parseFloat(a)-parseFloat(b))};
 function off(){
   const g=D.settings.globalDiscount;
   M(`<h2>Offers & Coupons</h2>
   <div class="panel"><h2 style="font-size:20px">Store-wide sale</h2><span class="mut">Applies to all perfumes automatically (if a product has a higher discount, that one is used).</span>
   <div class="g3" style="margin-top:10px"><label>Discount %<input id="gp" type="number" min="0" max="90" value="${g.pct}"></label><label>Sale name (e.g. Eid Sale)<input id="gl" value="${esc(g.label)}"></label><label>&nbsp;<button class="btn" id="gs">Save Sale</button></label></div></div>
+  <div class="panel"><h2 style="font-size:20px">Size-wise sale (jaise sab 50ml par 10% off)</h2><span class="mut">Jis size ke samne % likhoge, us size ke <b>sab perfumes</b> par utna discount lag jayega (shop, Sell aur invoice me). 0 ya khali = koi discount nahi. Agar kisi perfume par isse zyada discount pehle se hai to wo wala chalega. Band karne ke liye % hata do aur Save.</span>
+  <div class="g3" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${sizeList().map(z=>`<label>${esc(z)}<input data-zs="${esc(szK(z))}" type="number" inputmode="numeric" min="0" max="90" placeholder="0" value="${(g.sizes||{})[szK(z)]||''}"></label>`).join('')}</div>
+  <div class="bar" style="margin-top:10px"><button class="btn" id="zs">Save size-wise sale</button></div></div>
   <div class="panel"><h2 style="font-size:20px">Coupon codes</h2>
   <table><thead><tr><th>Code</th><th>Discount</th><th>Min order</th><th>Expires</th><th>Active</th><th></th></tr></thead><tbody>${D.coupons.map(c=>`<tr><td><b>${esc(c.code)}</b></td><td>${c.type==='fixed'?rs(c.value):c.value+'%'}</td><td>${rs(c.minOrder)}</td><td>${esc(c.expires||'—')}</td><td>${c.active?'Yes':'No'}</td><td style="white-space:nowrap"><button class="btn g s" data-ct="${esc(c.code)}">${c.active?'Disable':'Enable'}</button> <button class="btn r s" data-cd="${esc(c.code)}">Delete</button></td></tr>`).join('')||'<tr><td colspan=6 class="mut">No coupons yet.</td></tr>'}</tbody></table>
   <div class="g3" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><label>Code<input id="cc" placeholder="EID10"></label><label>Type<select id="ct"><option value="percent">Percent %</option><option value="fixed">Fixed Rs.</option></select></label><label>Value<input id="cv" type="number" min="0"></label><label>Min order (Rs.)<input id="cm" type="number" min="0" value="0"></label><label>Expiry date<input id="ce" type="date"></label><label>&nbsp;<button class="btn" id="ca">Add Coupon</button></label></div></div>`);
-  $('#gs').onclick=async()=>{await api('admin/settings','POST',{...D.settings,globalDiscount:{pct:+$('#gp').value,label:$('#gl').value}});toast('Sale saved');await load()};
+  $('#gs').onclick=async()=>{await api('admin/settings','POST',{...D.settings,globalDiscount:{pct:+$('#gp').value,label:$('#gl').value,sizes:D.settings.globalDiscount.sizes||{}}});toast('Sale saved');await load()};
+  $('#zs').onclick=async()=>{const sizes={};document.querySelectorAll('[data-zs]').forEach(i=>{const v=Math.max(0,Math.min(90,Math.round(+i.value)||0));if(v)sizes[i.dataset.zs]=v});
+    try{await api('admin/settings','POST',{...D.settings,globalDiscount:{pct:+$('#gp').value,label:$('#gl').value,sizes}});toast(Object.keys(sizes).length?'Size-wise sale chalu ho gayi':'Size-wise sale band');await load()}catch(x){toast(x.message,1)}};
   $('#ca').onclick=async()=>{try{await api('admin/coupon','POST',{code:$('#cc').value,type:$('#ct').value,value:+$('#cv').value,minOrder:+$('#cm').value,expires:$('#ce').value,active:true});toast('Coupon added');await load()}catch(x){toast(x.message,1)}};
   $('#main').onclick=async e=>{
     const t=e.target.closest('[data-ct]'),d=e.target.closest('[data-cd]');
