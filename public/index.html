@@ -484,7 +484,9 @@ async function init(){
   $('#tag').textContent=S.tagline||'';
   $('#heroArt').innerHTML=S.heroImage?`<img class="himg ${lum(S.theme.bg)>.5?'mult':''}" alt="" src="/api/img/${S.heroImage}">`:BOTTLE.replace('<svg','<svg class="bot"');
   const g=S.globalDiscount;
+  const gz=Object.entries(g.sizes||{}).filter(([k,v])=>v>0);
   if(g.pct>0){const sb=$('#sale');sb.style.display='grid';sb.innerHTML=`<div><b>${g.pct}%</b>OFF<br>${esc(g.label||'SALE')}</div>`}
+  else if(gz.length){const sb=$('#sale'),mx=Math.max(...gz.map(x=>x[1]));sb.style.display='grid';sb.innerHTML=`<div><b>${mx}%</b>OFF<br>${esc(g.label||(gz.length===1?gz[0][0].toUpperCase():'SALE'))}</div>`}
   $('#fName').textContent=S.shopName;
   $('#fInfo').innerHTML=[S.address&&esc(S.address),S.phone&&'Call: '+esc(S.phone)].filter(Boolean).join('<br>');
   const su=(v,b)=>{v=String(v||'').trim();if(!v)return '';if(/^https?:\/\//i.test(v))return v;if(/^[\w-]+(\.[\w-]+)+\//.test(v))return 'https://'+v;return b+v.replace(/^@/,'')};
