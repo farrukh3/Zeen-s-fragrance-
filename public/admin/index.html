@@ -1272,7 +1272,7 @@ function drawBill(){
   const L=bill.map(b=>{
     if(b.custom)return{...b,p:{name:'⭐ '+b.name},v:{stock:1e9},unit:Math.max(0,Math.round(+b.unit)||0)};
     if(b.deal){const d=D.deals.find(x=>x.id===b.deal),its=dealItems(d,b);return{...b,isDeal:true,d,its,unit:d.price,short:its.some(i=>i.v.stock<i.qty*b.qty)}}
-    const p=D.products.find(x=>x.id===b.pid),v=p.variants.find(x=>x.size===b.size);const unit=dFin(p,v);return{...b,p,v,unit}});
+    const p=D.products.find(x=>x.id===b.pid),v=p.variants.find(x=>x.size===b.size);const unit=window._nd?Math.round(+v.price):dFin(p,v);return{...b,p,v,unit}});
   const sub=L.reduce((s,l)=>s+l.unit*l.qty,0);
   const anyBack=L.some(l=>l.isDeal?l.short:l.qty>l.v.stock);
   const dcv=()=>CF.call?Math.max(0,Math.min(5000,Math.round(+CF.dc)||0)):0;
@@ -1289,6 +1289,7 @@ function drawBill(){
    <span><button class="btn g s" data-m="${i}">−</button> ${l.qty} <button class="btn g s" data-pl="${i}">+</button> <b style="color:var(--ink)">${rs(l.unit*l.qty)}</b></span></div>`).join('')}
    ${anyBack?`<div class="sec bq" style="margin:6px 0"><b>⏳ Kuch maal stock me nahi</b><div class="mut">Ye order <b>pending</b> rahega aur kam maal Requirement list me khud chala jayega. Customer ka naam aur phone zaroori hai.</div></div>`:''}
    <div class="row"><span>Subtotal</span><span>${rs(sub)}</span></div>
+   <label class="lrow" style="cursor:pointer;align-items:center;margin:6px 0;background:#fff7e0;border:1px solid var(--line);border-radius:12px;padding:8px 12px"><span><input type="checkbox" id="bnd" ${window._nd?'checked':''} style="width:auto;margin-right:8px"><b>🚫 Is customer ko sale/offer discount nahi dena</b> <small class="mut">(perfume poori price par lagega; deal wali cheezon par asar nahi)</small></span></label>
    <label style="margin:6px 0">Extra discount (Rs.)<input id="bd" type="number" min="0" value="${window._bd||0}"></label>
    <div class="sec" style="margin:6px 0"><div class="st">➕ Extra charges (gift packing waghera)</div>${window._ex.map((x,i)=>`<div class="g2" style="align-items:end"><label>Kis cheez ka<input data-exl="${i}" maxlength="40" placeholder="Jaise Gift packing" value="${esc(x.l)}"></label><label>Rs. <input data-exa="${i}" type="number" inputmode="numeric" min="0" placeholder="0" value="${esc(x.a)}"></label><button class="btn g s" data-exd="${i}" style="margin-bottom:2px">✕ hatao</button></div>`).join('')}<button class="btn g s" id="exadd" ${window._ex.length>=5?'disabled':''}>+ Charge lagao (gift packing, delivery, waghera)</button></div>
    <label style="margin:6px 0">Pichla baqaya (Rs.) <small class="mut">— sirf invoice par dikhega, is bill ke total me nahi judega</small><input id="bpb" type="number" inputmode="numeric" min="0" placeholder="0" value="${window._pb||''}"></label>
@@ -1307,6 +1308,7 @@ function drawBill(){
   $('#bl').oninput=e=>{const i=e.target.id,v=e.target.value,ds=e.target.dataset;
     if(ds.exl!==undefined){window._ex[+ds.exl].l=v;return}
     if(ds.exa!==undefined){window._ex[+ds.exa].a=v;upd();return}
+    if(i==='bnd'){window._nd=e.target.checked;return drawBill()}
     if(i==='bpb'){window._pb=Math.max(0,Math.round(+v)||0);return}
     if(i==='bcm'){window._cm=v;return}
     if(i==='cn')CF.name=v;else if(i==='cp')CF.phone=v;else if(i==='ca')CF.address=v;else if(i==='cc')CF.city=v;else if(i==='cd'){CF.dc=v;upd()}else if(i==='cadv'){CF.adv=v;upd()}else if(i==='bn')CF.wn=v;else if(i==='bp')CF.wp=v};
@@ -1322,15 +1324,15 @@ function drawBill(){
     if(e.target.dataset.exd!==undefined){window._ex.splice(+e.target.dataset.exd,1);return drawBill()}
     if(m){const l=bill[+m.dataset.m];l.qty--;if(l.qty<1)bill.splice(+m.dataset.m,1);return drawBill()}
     if(pl){const l=L[+pl.dataset.pl];if(l.qty<(l.isDeal?10:50))bill[+pl.dataset.pl].qty++;return drawBill()}
-    if(e.target.id==='bc'){bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};return drawBill()}
+    if(e.target.id==='bc'){bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';window._nd=false;CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};return drawBill()}
     if(e.target.id==='bs'){
-      const body=CF.call?{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,comment:window._cm||'',call:true,customerName:CF.name,customerPhone:CF.phone,address:CF.address,city:CF.city,dc:dcv(),payment:CF.pay,paid:CF.paid}
-        :{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,comment:window._cm||'',customerName:CF.wn,customerPhone:CF.wp,payment:CF.wpm};
+      const body=CF.call?{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,noDiscount:!!window._nd,comment:window._cm||'',call:true,customerName:CF.name,customerPhone:CF.phone,address:CF.address,city:CF.city,dc:dcv(),payment:CF.pay,paid:CF.paid}
+        :{udhaar:CF.ud,advance:advv(),items:bill,discount:window._bd||0,extra:window._ex.map(x=>({label:x.l,amount:x.a})),prevBal:window._pb||0,noDiscount:!!window._nd,comment:window._cm||'',customerName:CF.wn,customerPhone:CF.wp,payment:CF.wpm};
       if(anyBack&&!CF.call){if(!CF.wn.trim()||CF.wp.replace(/\D/g,'').length<10)return toast('Jis perfume ka stock nahi, uske liye customer ka naam aur phone likhein',1)}
       if(CF.ud&&!CF.call){if(!CF.wn.trim())return toast('Udhaar ke liye customer ka naam likhein',1);if(CF.wp.replace(/\D/g,'').length<10)return toast('Udhaar ke liye sahi phone number likhein',1)}
       if(CF.call){if(!CF.name.trim())return toast('Customer ka naam likhein',1);if(CF.phone.replace(/\D/g,'').length<10)return toast('Sahi phone number likhein',1);if(!CF.address.trim())return toast('Address likhein',1)}
       try{const r=await api('admin/sale','POST',body);
-        bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};await load();saleDone(r.order);if(r.order.backorder)toast('Order pending hai, kam maal Requirement list me add ho gaya')}catch(x){toast(x.message,1)}
+        bill=[];window._bd=0;window._ex=[];window._pb=0;window._cm='';window._nd=false;CF={ud:false,adv:'',call:false,name:'',phone:'',city:'',address:'',dc:'',pay:'COD',paid:false,wn:'',wp:'',wpm:'Cash'};await load();saleDone(r.order);if(r.order.backorder)toast('Order pending hai, kam maal Requirement list me add ho gaya')}catch(x){toast(x.message,1)}
     }
   };
 }
