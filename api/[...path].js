@@ -781,7 +781,7 @@ const handler = async (req, res) => {
         if (!o) return send(404, { error: 'Order nahi mila' });
         if (o.status === 'cancelled') return send(400, { error: 'Cancelled order edit nahi ho sakta' });
         const [settings, products] = await Promise.all([getSettings(), getProducts()]);
-        const oldTotal = o.total;
+        const oldTotal = o.total, bits0 = [];
         const inL = Array.isArray(body.lines) ? body.lines : [];
         const price = (x) => Math.max(0, Math.min(10000000, Math.round(+x) || 0));
         const newLines = [], gone = [], more = [], demand = {};
@@ -792,7 +792,7 @@ const handler = async (req, res) => {
             const unit = w && w.unit !== undefined && w.unit !== '' ? price(w.unit) : l.unit;
             if (q < l.qty) gone.push({ ...l, qty: 0, dec: l.qty - q, total: l.unit * (l.qty - q) });
             if (q > l.qty) more.push({ pid: 'custom', name: l.name, size: l.size, qty: q - l.qty, total: unit * (q - l.qty) });
-            if (q > 0) newLines.push({ ...l, qty: q, unit, total: unit * q });
+            if (q > 0) newLines.push({ ...l, name: (w && str(w.name, 80)) || l.name, size: w && w.size !== undefined ? str(w.size, 30) : l.size, qty: q, unit, total: unit * q });
             return;
           }
           const w = inL.find((x) => x && x.i === i);
@@ -801,7 +801,7 @@ const handler = async (req, res) => {
           if (q < l.qty) { const dec = l.qty - q, fb = Math.min(l.back || 0, dec); gone.push({ ...l, qty: dec - fb, fromBack: fb, dec, total: l.unit * dec }); }
           if (q > l.qty) { more.push({ pid: l.pid, name: l.name, size: l.size, qty: q - l.qty, total: unit * (q - l.qty) }); const k = l.pid + '|' + l.size; demand[k] = (demand[k] || 0) + (q - l.qty); }
           if (q <= 0) return;
-          const nl = { ...l, qty: q, unit, total: unit * q };
+          const nl = { ...l, name: (w && str(w.name, 80)) || l.name, qty: q, unit, total: unit * q };
           if (q < l.qty) { const fb = Math.min(l.back || 0, l.qty - q); if ((l.back || 0) - fb > 0) nl.back = l.back - fb; else delete nl.back; }
           newLines.push(nl);
         });
@@ -837,6 +837,10 @@ const handler = async (req, res) => {
         const prevBal = Math.max(0, Math.min(10000000, Math.round(+body.prevBal) || 0)), comment = str(body.comment, 200), reason = str(body.reason, 200);
         if (prevBal) o.prevBal = prevBal; else delete o.prevBal;
         if (comment) o.comment = comment; else delete o.comment;
+        // any-field edits: invoice date/time and payment method
+        const dt = Date.parse(body.date);
+        if (dt > Date.parse('2020-01-01') && dt < Date.now() + 864e5 && new Date(dt).toISOString() !== o.createdAt) { o.createdAt = new Date(dt).toISOString(); bits0.push('date badli'); }
+        if (typeof body.payment === 'string' && [...PMETH, 'COD'].includes(body.payment) && body.payment !== o.payment) { bits0.push('payment ' + o.payment + ' → ' + body.payment); o.payment = body.payment; }
         o.total = o.subtotal - o.discount + (o.delivery || 0) + extraTotal;
         o.backorder = newLines.some((l) => l.back > 0);
         if (gone.length) o.returns = (o.returns || []).concat([{ at: new Date().toISOString(), reason, refund: Math.max(0, oldTotal - o.total), items: gone.map((g) => ({ name: g.name, size: g.size, qty: g.dec, amount: g.total })) }]);
@@ -845,7 +849,7 @@ const handler = async (req, res) => {
           o.udhaar = true; o.paid = false; o.udhaarAt = new Date().toISOString();
           o.payments = [{ id: 'py_' + crypto.randomBytes(4).toString('hex'), at: o.createdAt, amount: oldTotal, method: PMETH.includes(o.payment) ? o.payment : 'Cash', note: 'Pehli payment', by: o.by || au.name }];
         } else if (o.udhaar) o.paid = payRep(o) >= o.total;
-        const bits = [];
+        const bits = bits0.slice();
         if (gone.length) bits.push('Return/kam: ' + gone.map((g) => g.name + ' ' + g.size + ' x' + g.dec).join(', '));
         if (more.length) bits.push('Add/zyada: ' + more.map((l) => l.name + ' ' + l.size + ' x' + l.qty).join(', '));
         if (o.total !== oldTotal) bits.push('total Rs. ' + oldTotal + ' → Rs. ' + o.total);
