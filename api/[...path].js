@@ -993,7 +993,7 @@ const handler = async (req, res) => {
         if (stockItems.length || !customLines.length) {
           const ex = expandDeals(stockItems, withPools(await getDeals(), products));
           if (ex.err) return send(400, { error: ex.err });
-          lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true });
+          lines = L.buildLines(ex.flat, products, settings, { onlyActive: false, backorder: true, fullPrice: body.noDiscount === true });
           priceDeals(lines, ex.groups);
         }
         lines = lines.concat(customLines);
